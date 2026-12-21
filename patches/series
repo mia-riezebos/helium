@@ -496,3 +496,5 @@ helium/windows/updater/build-wiring.patch
 helium/windows/updater/register.patch
 helium/windows/updater/helper.patch
 helium/windows/updater/update-notifications.patch
+
+helium-mia/mcp/enable-webmcp-by-default.patch

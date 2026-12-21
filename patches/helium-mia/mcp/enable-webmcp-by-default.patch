@@ -1,0 +1,20 @@
+--- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
++++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
+@@ -2454,7 +2454,7 @@
+         "WebMCPDeclarativeFileInput",
+         "WebMCPFormAssociatedCustomElements"
+       ],
+-      status: "experimental",
++      status: "stable",
+     },
+     {
+       // Killswitch for deferring Document::CheckCompletedInternal() when script
+@@ -7850,7 +7850,7 @@
+         "WebMCPFormAssociatedCustomElements",
+         "WebMCPWaitForToolsUntil"
+       ],
+-      status: "experimental",
++      status: "stable",
+     },
+     {
+       name: "WebMCPContinuations",
