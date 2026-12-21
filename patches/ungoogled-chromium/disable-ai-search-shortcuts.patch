@@ -1,6 +1,6 @@
 --- a/components/omnibox/browser/featured_search_provider.cc
 +++ b/components/omnibox/browser/featured_search_provider.cc
-@@ -300,23 +300,10 @@ void FeaturedSearchProvider::AddFeatured
+@@ -254,23 +254,10 @@ void FeaturedSearchProvider::AddFeatured
      if (turl->starter_pack_id() !=
              template_url_starter_pack_data::StarterPackId::kNone &&
          turl->is_active() == TemplateURLData::ActiveStatus::kTrue) {
@@ -30,7 +30,7 @@
        // The history starter pack engine is disabled in incognito mode.
 --- a/components/search_engines/ui_utils.cc
 +++ b/components/search_engines/ui_utils.cc
-@@ -192,23 +192,14 @@ template_url_starter_pack_data::StarterP
+@@ -211,23 +211,14 @@ template_url_starter_pack_data::StarterP
      bool gemini_enabled) {
    template_url_starter_pack_data::StarterPackIdSet disabled_starter_pack_ids;
  

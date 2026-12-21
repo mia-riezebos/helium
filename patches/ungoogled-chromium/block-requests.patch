@@ -12,7 +12,7 @@
  OneGoogleBarLoaderImpl::~OneGoogleBarLoaderImpl() = default;
  
  void OneGoogleBarLoaderImpl::Load(OneGoogleCallback callback) {
-+  return;
++  if ((true)) return;
    callbacks_.push_back(std::move(callback));
  
    // Note: If there is an ongoing request, abandon it. It's possible that
@@ -21,7 +21,7 @@
 @@ -104,17 +104,6 @@ ProfileResetter::ProfileResetter(Profile
        cookies_remover_(nullptr) {
    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-   DCHECK(profile_);
+   CHECK(profile_, base::NotFatalUntil::M163);
 -
 -  google_brand::GetBrand(&brandcode_);
 -  if (brandcode_.empty()) {
@@ -36,16 +36,6 @@
  }
  
  void ProfileResetter::OnDefaultSettingsFetched() {
---- a/chrome/browser/spellchecker/spellcheck_hunspell_dictionary.cc
-+++ b/chrome/browser/spellchecker/spellcheck_hunspell_dictionary.cc
-@@ -285,6 +285,7 @@ GURL SpellcheckHunspellDictionary::GetDi
- }
- 
- void SpellcheckHunspellDictionary::DownloadDictionary(GURL url) {
-+  return;
-   DCHECK_CURRENTLY_ON(BrowserThread::UI);
-   DCHECK(browser_context_);
- 
 --- a/components/affiliations/core/browser/hash_affiliation_fetcher.cc
 +++ b/components/affiliations/core/browser/hash_affiliation_fetcher.cc
 @@ -131,6 +131,10 @@ HashAffiliationFetcher::~HashAffiliation
@@ -70,16 +60,6 @@
    const std::vector<FacetURI>& GetRequestedFacetURIs() const override;
  
    // Builds the URL for the Affiliation API's lookup method.
---- a/components/assist_ranker/ranker_url_fetcher.cc
-+++ b/components/assist_ranker/ranker_url_fetcher.cc
-@@ -31,6 +31,7 @@ bool RankerURLFetcher::Request(
-     const GURL& url,
-     RankerURLFetcher::Callback callback,
-     network::mojom::URLLoaderFactory* url_loader_factory) {
-+  return false;
-   // This function is not supposed to be called if the previous operation is not
-   // finished.
-   if (state_ == REQUESTING) {
 --- a/components/themes/ntp_background_service.cc
 +++ b/components/themes/ntp_background_service.cc
 @@ -92,9 +92,7 @@ void NtpBackgroundService::Shutdown() {
@@ -87,14 +67,25 @@
      const std::string& filtering_label) {
    // If a request is currently in progress, drop the new request.
 -  if (collections_loader_ != nullptr) {
-     return;
+-    return;
 -  }
++  if ((true)) return;
    collection_error_info_.ClearError();
  
    net::NetworkTrafficAnnotationTag traffic_annotation =
+--- a/components/translate/core/browser/ranker_url_fetcher.cc
++++ b/components/translate/core/browser/ranker_url_fetcher.cc
+@@ -31,6 +31,7 @@ bool RankerURLFetcher::Request(
+     const GURL& url,
+     RankerURLFetcher::Callback callback,
+     network::mojom::URLLoaderFactory* url_loader_factory) {
++  if ((true)) return false;
+   // This function is not supposed to be called if the previous operation is not
+   // finished.
+   if (state_ == REQUESTING) {
 --- a/components/update_client/update_checker.cc
 +++ b/components/update_client/update_checker.cc
-@@ -106,6 +106,7 @@ void UpdateCheckerImpl::CheckForUpdates(
+@@ -104,6 +104,7 @@ void UpdateCheckerImpl::CheckForUpdates(
      scoped_refptr<UpdateContext> context,
      const base::flat_map<std::string, std::string>& additional_attributes,
      UpdateCheckCallback update_check_callback) {
@@ -127,7 +118,7 @@
 -                                       this.#data.set(property.name, property);
 -                                     }
 -                                   })
--                                   .catch();
+-                                   .catch(() => {});
 +    this.fetchPromiseForTest = Promise.resolve();
    }
  

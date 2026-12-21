@@ -1,6 +1,6 @@
 --- a/components/sync/base/data_type.h
 +++ b/components/sync/base/data_type.h
-@@ -416,6 +416,9 @@ DataTypeSet EncryptableUserTypes();
+@@ -414,6 +414,9 @@ DataTypeSet EncryptableUserTypes();
  // Returns the set of data types that support local sync.
  DataTypeSet LocalSyncSupportedTypes();
  
@@ -12,7 +12,7 @@
  // not recognized.
 --- a/components/sync/base/data_type.cc
 +++ b/components/sync/base/data_type.cc
-@@ -1616,6 +1616,19 @@ DataTypeSet LocalSyncSupportedTypes() {
+@@ -1591,6 +1591,19 @@ DataTypeSet LocalSyncSupportedTypes() {
    return types;
  }
  
@@ -34,7 +34,7 @@
  }
 --- a/components/sync/service/sync_user_settings_impl.cc
 +++ b/components/sync/service/sync_user_settings_impl.cc
-@@ -209,9 +209,14 @@ void SyncUserSettingsImpl::KeepAccountSe
+@@ -206,9 +206,14 @@ void SyncUserSettingsImpl::KeepAccountSe
  
  UserSelectableTypeSet SyncUserSettingsImpl::GetRegisteredSelectableTypes()
      const {
@@ -50,7 +50,7 @@
                              UserSelectableTypeToAllDataTypes(type))
               .empty()) {
        registered_types.Put(type);
-@@ -367,7 +372,8 @@ bool SyncUserSettingsImpl::SetDecryption
+@@ -363,7 +368,8 @@ bool SyncUserSettingsImpl::SetDecryption
  }
  
  DataTypeSet SyncUserSettingsImpl::GetPreferredDataTypes() const {
@@ -60,7 +60,7 @@
  
  #if BUILDFLAG(IS_CHROMEOS)
    if (IsSyncFeatureDisabledViaDashboard() &&
-@@ -391,8 +397,21 @@ DataTypeSet SyncUserSettingsImpl::GetPre
+@@ -386,8 +392,21 @@ DataTypeSet SyncUserSettingsImpl::GetPre
    // though they're technically not registered.
    types.PutAll(ControlTypes());
  

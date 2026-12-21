@@ -1,15 +1,15 @@
 --- a/extensions/common/extension_urls.cc
 +++ b/extensions/common/extension_urls.cc
-@@ -44,7 +44,7 @@ const char kModernWebGuidanceURL[] =
-     "https://developer.chrome.com/docs/extensions/ai/"
-     "build-with-ai#modern_web_guidance";
+@@ -63,7 +63,7 @@ const GURL* g_item_snippet_url_for_test_
+ const char kChromeWebstoreBaseURL[] = "https://chrome.google.com/webstore";
+ const char kNewChromeWebstoreBaseURL[] = "https://chromewebstore.google.com/";
  const char kChromeWebstoreUpdateURL[] =
 -    "https://clients2.google.com/service/update2/crx";
 +    "https://update-url-to-be-replaced.qjz9zk";
  const char kChromeWebstoreApiURL[] = "https://chromewebstore.googleapis.com/";
  
  const char kAppMenuUtmSource[] = "ext_app_menu";
-@@ -81,7 +81,7 @@ GURL GetNewWebstoreLaunchURL() {
+@@ -96,7 +96,7 @@ GURL GetNewWebstoreLaunchURL() {
  }
  
  GURL AppendUtmSource(const GURL& url, std::string_view utm_source_value) {
@@ -18,7 +18,7 @@
  }
  
  GURL GetWebstoreExtensionsCategoryURL() {
-@@ -94,18 +94,7 @@ std::string GetWebstoreItemDetailURLPref
+@@ -109,18 +109,7 @@ std::string GetWebstoreItemDetailURLPref
  }
  
  GURL GetWebstoreItemSnippetURL(const extensions::ExtensionId& extension_id) {
@@ -38,7 +38,7 @@
  }
  
  GURL GetWebstoreBlockStatusURL() {
-@@ -123,9 +112,6 @@ GURL GetDefaultWebstoreUpdateUrl() {
+@@ -138,9 +127,6 @@ GURL GetDefaultWebstoreUpdateUrl() {
  }
  
  GURL GetWebstoreUpdateUrl() {
@@ -75,70 +75,9 @@
  }
  
  // static
---- /dev/null
-+++ b/extensions/common/manifest_handlers/manifest_url_patcher.cc
-@@ -0,0 +1,37 @@
-+// Copyright 2025 The Helium Authors
-+// You can use, redistribute, and/or modify this source code under
-+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
-+
-+#ifndef EXTENSIONS_COMMON_MANIFEST_HANDLERS_MANIFEST_URL_PATCHER_H_
-+#define EXTENSIONS_COMMON_MANIFEST_HANDLERS_MANIFEST_URL_PATCHER_H_
-+
-+#include "extensions/common/extension_urls.h"
-+#include "url/gurl.h"
-+#include "base/notreached.h"
-+
-+namespace extension_urls {
-+
-+const char kChromeWebstoreCleanUpdateURL[] =
-+    "https://clients2.google.com/service/update2/crx";
-+
-+GURL GetOriginalWebstoreUpdateUrl() {
-+    return GURL(kChromeWebstoreCleanUpdateURL);
-+}
-+
-+bool CanPatchUpdateUrl(const GURL& url) {
-+    GURL chrome_webstore = GetOriginalWebstoreUpdateUrl();
-+    return chrome_webstore.host() == url.host();
-+}
-+
-+GURL PatchUpdateUrl(const GURL& url) {
-+    GURL chrome_webstore = GetOriginalWebstoreUpdateUrl();
-+    if (chrome_webstore.host() == url.host()) {
-+        return GetDefaultWebstoreUpdateUrl();
-+    }
-+
-+    NOTREACHED();
-+}
-+
-+}  // namespace extension_urls
-+
-+#endif  // EXTENSIONS_COMMON_MANIFEST_HANDLERS_MANIFEST_URL_PATCHER_H_
---- /dev/null
-+++ b/extensions/common/manifest_handlers/manifest_url_patcher.h
-@@ -0,0 +1,18 @@
-+// Copyright 2025 The Helium Authors
-+// You can use, redistribute, and/or modify this source code under
-+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
-+
-+#ifndef EXTENSIONS_COMMON_MANIFEST_HANDLERS_MANIFEST_URL_PATCHER_H_
-+#define EXTENSIONS_COMMON_MANIFEST_HANDLERS_MANIFEST_URL_PATCHER_H_
-+
-+namespace extension_urls {
-+
-+extern const char kChromeWebstoreCleanUpdateURL[];
-+
-+GURL GetOriginalWebstoreUpdateUrl();
-+bool CanPatchUpdateUrl(const GURL& url);
-+GURL PatchUpdateUrl(const GURL& url);
-+
-+}  // namespace extension_urls
-+
-+#endif  // EXTENSIONS_COMMON_MANIFEST_HANDLERS_MANIFEST_URL_PATCHER_H_
 --- a/extensions/common/BUILD.gn
 +++ b/extensions/common/BUILD.gn
-@@ -467,6 +467,8 @@ static_library("common") {
+@@ -468,6 +468,8 @@ static_library("common") {
      "manifest_handlers/kiosk_mode_info.h",
      "manifest_handlers/manifest_url_handlers.cc",
      "manifest_handlers/manifest_url_handlers.h",
@@ -171,7 +110,7 @@
  
 --- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
 +++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
-@@ -451,6 +451,8 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
+@@ -445,6 +445,8 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
    // Helium services page
    (*s_allowlist)[::prefs::kHeliumServicesEnabled] =
        settings_api::PrefType::kBoolean;
@@ -182,7 +121,7 @@
    (*s_allowlist)[::prefs::kHeliumServicesConsented] =
 --- a/chrome/browser/ui/browser_ui_prefs.cc
 +++ b/chrome/browser/ui/browser_ui_prefs.cc
-@@ -229,6 +229,7 @@ void RegisterBrowserUserPrefs(user_prefs
+@@ -233,6 +233,7 @@ void RegisterBrowserUserPrefs(user_prefs
      registry->RegisterIntegerPref(prefs::kHeliumSchemaVersion, 0);
      registry->RegisterBooleanPref(prefs::kHeliumDisableSchemaAlerts, false);
      registry->RegisterBooleanPref(prefs::kHeliumServicesEnabled, true);
@@ -190,23 +129,9 @@
      registry->RegisterStringPref(prefs::kHeliumServicesOrigin, "");
      registry->RegisterBooleanPref(prefs::kHeliumDidOnboarding, false);
      registry->RegisterBooleanPref(prefs::kHeliumServicesConsented, false);
---- a/chrome/browser/resources/settings/privacy_page/services_page.html
-+++ b/chrome/browser/resources/settings/privacy_page/services_page.html
-@@ -82,6 +82,11 @@
-     </settings-toggle-button>
-     <div class="cr-col">
-         <cr-collapse id="servicesCollapse" opened="[[prefs.helium.services.enabled.value]]">
-+            <settings-toggle-button id="extProxyToggleButton"
-+                pref="{{prefs.helium.services.ext_proxy}}"
-+                label="$i18n{heliumExtProxyToggle}"
-+                sub-label="$i18n{heliumExtProxyToggleDescription}">
-+            </settings-toggle-button>
-         </cr-collapse>
-     </div>
-     </template>
 --- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 +++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
-@@ -2570,6 +2570,10 @@ void AddPrivacyStrings(content::WebUIDat
+@@ -2660,6 +2660,10 @@ void AddPrivacyStrings(content::WebUIDat
          IDS_SETTINGS_HELIUM_SCHEMA_NOTICE_DESCRIPTION},
        {"heliumGotIt", IDS_SETTINGS_GOT_IT},
        {"heliumSchemaIgnore", IDS_SETTINGS_HELIUM_SCHEMA_IGNORE},
@@ -219,7 +144,7 @@
          IDS_SETTINGS_HELIUM_SERVICES_OVERRIDE_DESCRIPTION},
 --- a/chrome/app/settings_strings.grdp
 +++ b/chrome/app/settings_strings.grdp
-@@ -1609,6 +1609,12 @@
+@@ -1679,6 +1679,12 @@
      <message name="IDS_SETTINGS_HELIUM_SERVICES_TOGGLE_DESCRIPTION" desc="Description of the toggle for enabling/disabling of all Helium services">
        When enabled, Helium will be able to connect to anonymous web services to provide additional functionality. When disabled, additional features will not work.
      </message>
@@ -232,74 +157,9 @@
      <message name="IDS_SETTINGS_HELIUM_SERVICES_OVERRIDE" desc="Text input for overriding the Helium services server">
        Use your own instance of Helium services
      </message>
---- a/components/helium_services/pref_names.h
-+++ b/components/helium_services/pref_names.h
-@@ -27,6 +27,9 @@ inline constexpr char kHeliumServicesCon
- inline constexpr char kHeliumDidOnboarding[] =
-     "helium.completed_onboarding";
- 
-+inline constexpr char kHeliumExtProxyEnabled[] =
-+    "helium.services.ext_proxy";
-+
- }  // namespace prefs
- 
- #endif  // COMPONENTS_HELIUM_SERVICES_PREF_NAMES_H_
---- a/components/helium_services/helium_services_helpers.cc
-+++ b/components/helium_services/helium_services_helpers.cc
-@@ -7,6 +7,7 @@
- #include <optional>
- 
- #include "base/functional/bind.h"
-+#include "base/strings/stringprintf.h"
- #include "components/helium_services/pref_names.h"
- #include "components/prefs/pref_service.h"
- #include "net/base/url_util.h"
-@@ -57,6 +58,28 @@ bool ShouldAccessServices(const PrefServ
-            prefs.GetBoolean(prefs::kHeliumServicesConsented);
- }
- 
-+bool ShouldAccessExtensionService(const PrefService& prefs) {
-+    return ShouldAccessServices(prefs) &&
-+            prefs.GetBoolean(prefs::kHeliumExtProxyEnabled);
-+}
-+
-+GURL GetExtensionUpdateURL(const PrefService& prefs) {
-+    if (!ShouldAccessExtensionService(prefs)) {
-+        return GetDummyURL();
-+    }
-+
-+    return GetServicesBaseURL(prefs).Resolve("/ext");
-+}
-+
-+GURL GetWebstoreSnippetURL(const PrefService& prefs, std::string_view id) {
-+    if (!ShouldAccessExtensionService(prefs)) {
-+        return GetDummyURL();
-+    }
-+
-+    return GetServicesBaseURL(prefs).Resolve(
-+        base::StringPrintf("/ext/cws_snippet?id=%s", id));
-+}
-+
- void ConfigurePrefChangeRegistrarFor(std::string_view pref_name,
-     PrefChangeRegistrar& registrar, const base::RepeatingClosure& observer) {
-   registrar.Add(prefs::kHeliumServicesEnabled, observer);
---- a/components/helium_services/helium_services_helpers.h
-+++ b/components/helium_services/helium_services_helpers.h
-@@ -20,8 +20,11 @@ const char kHeliumDummyOrigin[] =
- 
- bool ShouldAccessServices(const PrefService& prefs);
- 
-+COMPONENT_EXPORT(HELIUM) bool ShouldAccessExtensionService(const PrefService& prefs);
- COMPONENT_EXPORT(HELIUM) GURL GetServicesBaseURL(const PrefService& prefs);
- COMPONENT_EXPORT(HELIUM) GURL GetDummyURL();
-+COMPONENT_EXPORT(HELIUM) GURL GetExtensionUpdateURL(const PrefService& prefs);
-+COMPONENT_EXPORT(HELIUM) GURL GetWebstoreSnippetURL(const PrefService& prefs, std::string_view id);
- COMPONENT_EXPORT(HELIUM) std::optional<GURL> GetValidUserOverridenURL(std::string_view user_url_);
- COMPONENT_EXPORT(HELIUM) void ConfigurePrefChangeRegistrarFor(std::string_view pref_name,
-                             PrefChangeRegistrar& registrar, const base::RepeatingClosure& observer);
 --- a/chrome/browser/extensions/BUILD.gn
 +++ b/chrome/browser/extensions/BUILD.gn
-@@ -590,6 +590,7 @@ source_set("extensions") {
+@@ -597,6 +597,7 @@ source_set("extensions") {
      "//components/favicon/content",
      "//components/guest_view/buildflags",
      "//components/guest_view/common",
@@ -370,17 +230,7 @@
  #include "components/update_client/update_query_params.h"
  #include "content/public/browser/browser_context.h"
  #include "content/public/browser/browser_task_traits.h"
-@@ -214,9 +217,6 @@ void ExtensionUpdater::EnsureDownloaderC
-   if (!downloader_.get()) {
-     downloader_ = downloader_factory_.Run(this);
-   }
--  if (!update_service_) {
--    update_service_ = UpdateService::Get(profile_);
--  }
- }
- 
- void ExtensionUpdater::Start() {
-@@ -235,6 +235,15 @@ void ExtensionUpdater::Start() {
+@@ -235,6 +238,15 @@ void ExtensionUpdater::Start() {
      CheckSoon();
      ScheduleNextCheck();
    }
@@ -396,26 +246,36 @@
  }
  
  void ExtensionUpdater::Stop() {
-@@ -566,7 +575,7 @@ void ExtensionUpdater::CheckNow(CheckPar
-   // OnExtensionDownloadFinished for each extension that was checked.
-   downloader_->StartAllPending(extension_cache_);
- 
--  if (awaiting_update_service) {
-+  if (awaiting_update_service && update_service_) {
-     update_service_->StartUpdateCheck(
-         update_check_params, params.update_found_callback,
-         base::BindOnce(&ExtensionUpdater::OnUpdateServiceFinished,
-@@ -789,8 +798,8 @@ void ExtensionUpdater::CleanUpCrxFileIfN
- bool ExtensionUpdater::CanUseUpdateService(
-     const Extension* extension,
-     const PendingExtensionInfo* info) const {
--  if (g_force_use_update_service_for_tests) {
--    return true;
-+  if ((true)) {
-+    return false;
+@@ -800,11 +812,24 @@ bool ExtensionUpdater::CanUseUpdateServi
+     return false;
    }
  
-   // UpdateService can only update extensions that have been installed on the
+-  // UpdateService can only update extensions from the store. If `update_url`
+-  // is empty, we default to checking from the store.
+-  GURL update_url = GetEffectiveUpdateURL(*extension);
+-  return update_url.is_empty() ||
+-         extension_urls::IsWebstoreUpdateUrl(update_url);
++  // UpdateService can only update extensions from the store, which are
++  // checked through Helium services. update_client only talks HTTPS, so
++  // services on an http loopback origin stay with ExtensionDownloader.
++  const GURL store_url = helium::GetExtensionUpdateURL(*prefs_);
++  if (!store_url.SchemeIsCryptographic()) {
++    return false;
++  }
++
++  // An extension that's also pending, e.g. for a repair, is checked at the
++  // URL it was queued with. When that isn't the store, like a policy's own
++  // server, leave it to ExtensionDownloader.
++  if (info && !info->update_url().is_empty() &&
++      info->update_url() != store_url &&
++      !extension_urls::IsWebstoreUpdateUrl(info->update_url())) {
++    return false;
++  }
++
++  return GetEffectiveUpdateURL(*extension) == store_url;
+ }
+ 
+ void ExtensionUpdater::InstallCRXFile(FetchedCRXFile crx_file) {
 --- a/extensions/browser/webstore_installer.cc
 +++ b/extensions/browser/webstore_installer.cc
 @@ -29,7 +29,9 @@
@@ -461,7 +321,7 @@
    // Appends or replaces the authuser query parameter in the URL.
 --- a/chrome/browser/extensions/extension_management.cc
 +++ b/chrome/browser/extensions/extension_management.cc
-@@ -45,6 +45,8 @@
+@@ -44,6 +44,8 @@
  #include "chrome/common/extensions/extension_constants.h"
  #include "chrome/common/pref_names.h"
  #include "components/crx_file/id_util.h"
@@ -470,9 +330,9 @@
  #include "components/enterprise/browser/reporting/common_pref_names.h"
  #include "components/pref_registry/pref_registry_syncable.h"
  #include "components/prefs/pref_service.h"
-@@ -136,6 +138,11 @@ ExtensionManagement::ExtensionManagement
-   pref_change_registrar_.Add(pref_names::kExtensionUnpublishedAvailability,
-                              pref_change_callback);
+@@ -145,6 +147,11 @@ ExtensionManagement::ExtensionManagement
+       pref_change_callback);
+ #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
  
 +  helium::ConfigurePrefChangeRegistrarFor(
 +    prefs::kHeliumExtProxyEnabled,
@@ -482,7 +342,7 @@
    // Note that both |global_settings_| and |default_settings_| will be null
    // before first call to Refresh(), so in order to resolve this, Refresh() must
    // be called in the initialization of ExtensionManagement.
-@@ -275,12 +282,20 @@ GURL ExtensionManagement::GetEffectiveUp
+@@ -344,12 +351,20 @@ GURL ExtensionManagement::GetEffectiveUp
          << "Update URL cannot be overridden to be the webstore URL!";
      return update_url;
    }
@@ -607,7 +467,7 @@
  //
 --- a/extensions/browser/BUILD.gn
 +++ b/extensions/browser/BUILD.gn
-@@ -933,8 +933,10 @@ source_set("webstore_installer") {
+@@ -938,8 +938,10 @@ source_set("webstore_installer") {
      ":cws_item_service_proto",
      "//base",
      "//components/download/public/common:public",
@@ -618,3 +478,112 @@
      "//content/public/browser",
      "//extensions/buildflags",
      "//extensions/common",
+--- a/chrome/browser/extensions/updater/chrome_update_client_config.cc
++++ b/chrome/browser/extensions/updater/chrome_update_client_config.cc
+@@ -31,6 +31,7 @@
+ #include "chrome/browser/update_client/chrome_update_query_params_delegate.h"
+ #include "chrome/common/channel_info.h"
+ #include "chrome/common/chrome_paths.h"
++#include "components/helium_services/helium_services_helpers.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/services/patch/content/patch_service.h"
+ #include "components/services/unzip/content/unzip_service.h"
+@@ -41,7 +42,11 @@
+ #include "components/update_client/patch/patch_impl.h"
+ #include "components/update_client/patcher.h"
+ #include "components/update_client/persisted_data.h"
++#include "components/update_client/protocol_definition.h"
+ #include "components/update_client/protocol_handler.h"
++#include "components/update_client/protocol_parser_json.h"
++#include "components/update_client/protocol_serializer.h"
++#include "components/update_client/protocol_serializer_json.h"
+ #include "components/update_client/unzip/unzip_impl.h"
+ #include "components/update_client/unzipper.h"
+ #include "components/update_client/update_query_params.h"
+@@ -173,6 +178,43 @@ void ExtensionActivityDataService::OnExt
+   extension_prefs_ = nullptr;
+ }
+ 
++// Store extensions are checked through Helium services, which only need to
++// know which extensions to check. Rebuild each request from their ids,
++// versions and update check flags, leaving out everything else that
++// update_client would say about the device, browser, profile, and how the
++// extensions are used.
++class MinimalProtocolSerializer final
++    : public update_client::ProtocolSerializer {
++ public:
++  std::string Serialize(
++      const update_client::protocol_request::Request& request) const override {
++    update_client::protocol_request::Request minimal;
++    minimal.protocol_version = request.protocol_version;
++    minimal.session_id = request.session_id;
++    minimal.request_id = request.request_id;
++    minimal.updatername = request.updatername;
++    for (const auto& app : request.apps) {
++      auto& minimal_app = minimal.apps.emplace_back();
++      minimal_app.app_id = app.app_id;
++      minimal_app.version = app.version;
++      minimal_app.update_check = app.update_check;
++    }
++    return update_client::ProtocolSerializerJSON().Serialize(minimal);
++  }
++};
++
++class MinimalProtocolHandlerFactory final
++    : public update_client::ProtocolHandlerFactory {
++ public:
++  std::unique_ptr<update_client::ProtocolParser> CreateParser() const override {
++    return std::make_unique<update_client::ProtocolParserJSON>();
++  }
++  std::unique_ptr<update_client::ProtocolSerializer> CreateSerializer()
++      const override {
++    return std::make_unique<MinimalProtocolSerializer>();
++  }
++};
++
+ }  // namespace
+ 
+ // For privacy reasons, requires encryption of the component updater
+@@ -224,7 +266,11 @@ std::vector<GURL> ChromeUpdateClientConf
+   if (url_override_.has_value()) {
+     return {*url_override_};
+   }
+-  return impl_.UpdateUrl();
++  PrefService* prefs = GetPrefService();
++  if (!prefs) {
++    return {};
++  }
++  return {helium::GetExtensionUpdateURL(*prefs)};
+ }
+ 
+ std::vector<GURL> ChromeUpdateClientConfig::PingUrl() const {
+@@ -243,7 +289,9 @@ std::string ChromeUpdateClientConfig::Ge
+ 
+ base::Version ChromeUpdateClientConfig::GetBrowserVersion() const {
+   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+-  return impl_.GetBrowserVersion();
++  // Requests leave this out, but update check headers still carry it, so
++  // don't be more specific than the user agent.
++  return base::Version({impl_.GetBrowserVersion().components()[0], 0, 0, 0});
+ }
+ 
+ std::string ChromeUpdateClientConfig::GetChannel() const {
+@@ -344,7 +392,8 @@ bool ChromeUpdateClientConfig::EnabledCu
+   if (url_override_.has_value()) {
+     return false;
+   }
+-  return impl_.EnabledCupSigning();
++  // Helium's extension proxy doesn't sign its answers with CUP yet.
++  return false;
+ }
+ 
+ PrefService* ChromeUpdateClientConfig::GetPrefService() const {
+@@ -366,7 +415,7 @@ bool ChromeUpdateClientConfig::IsPerUser
+ std::unique_ptr<update_client::ProtocolHandlerFactory>
+ ChromeUpdateClientConfig::GetProtocolHandlerFactory() const {
+   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+-  return impl_.GetProtocolHandlerFactory();
++  return std::make_unique<MinimalProtocolHandlerFactory>();
+ }
+ 
+ std::optional<bool> ChromeUpdateClientConfig::IsMachineExternallyManaged()

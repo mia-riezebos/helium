@@ -3,7 +3,7 @@
 
 --- a/chrome/browser/download/download_target_determiner.cc
 +++ b/chrome/browser/download/download_target_determiner.cc
-@@ -43,6 +43,7 @@
+@@ -46,6 +46,7 @@
  #include "content/public/browser/browser_thread.h"
  #include "content/public/browser/download_item_utils.h"
  #include "content/public/common/buildflags.h"
@@ -11,7 +11,7 @@
  #include "extensions/buildflags/buildflags.h"
  #include "extensions/common/constants.h"
  #include "net/base/filename_util.h"
-@@ -1198,10 +1199,12 @@ DownloadConfirmationReason DownloadTarge
+@@ -1289,10 +1290,12 @@ DownloadConfirmationReason DownloadTarge
      return DownloadConfirmationReason::SAVE_AS;
  
  #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
@@ -30,7 +30,7 @@
    // Don't prompt for file types that are marked for opening automatically.
 --- a/chrome/browser/extensions/extension_management.cc
 +++ b/chrome/browser/extensions/extension_management.cc
-@@ -319,6 +319,13 @@ bool ExtensionManagement::IsInstallation
+@@ -388,6 +388,13 @@ bool ExtensionManagement::IsInstallation
  bool ExtensionManagement::IsOffstoreInstallAllowed(
      const GURL& url,
      const GURL& referrer_url) const {
@@ -73,7 +73,7 @@
  #endif  // CHROME_BROWSER_UNGOOGLED_FLAG_ENTRIES_H_
 --- a/extensions/browser/extension_util.cc
 +++ b/extensions/browser/extension_util.cc
-@@ -594,6 +594,14 @@ bool AnyCurrentlyInstalledExtensionIsFro
+@@ -649,6 +649,14 @@ bool AnyCurrentlyInstalledExtensionIsFro
                               });
  }
  
@@ -88,7 +88,7 @@
  bool IsExtensionDownload(const download::DownloadItem& download_item) {
    if (download_item.GetTargetDisposition() ==
        download::DownloadItem::TARGET_DISPOSITION_PROMPT) {
-@@ -601,7 +609,7 @@ bool IsExtensionDownload(const download:
+@@ -656,7 +664,7 @@ bool IsExtensionDownload(const download:
    }
  
    if (download_item.GetMimeType() == Extension::kMimeType) {
@@ -99,7 +99,7 @@
  }
 --- a/extensions/browser/extension_util.h
 +++ b/extensions/browser/extension_util.h
-@@ -187,6 +187,10 @@ bool IsAppLaunchableWithoutEnabling(cons
+@@ -205,6 +205,10 @@ bool IsAppLaunchableWithoutEnabling(cons
  bool AnyCurrentlyInstalledExtensionIsFromWebstore(
      content::BrowserContext* context);
  

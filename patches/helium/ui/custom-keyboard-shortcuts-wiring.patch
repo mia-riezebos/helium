@@ -8,7 +8,7 @@
  #include "chrome/browser/browser_process.h"
  #include "chrome/browser/browsing_data/browsing_data_important_sites_util.h"
  #include "chrome/browser/desktop_to_mobile_promos/promos_utils.h"
-@@ -86,6 +87,10 @@
+@@ -85,6 +86,10 @@
  #include "chrome/browser/ui/browser_commands.h"
  #include "chrome/browser/ui/browser_element_identifiers.h"
  #include "chrome/browser/ui/browser_init_state.h"
@@ -19,8 +19,8 @@
  #include "chrome/browser/ui/browser_tabstrip.h"
  #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
  #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-@@ -1176,6 +1181,15 @@ BrowserView::BrowserView(BrowserWindowIn
-     focus_manager_observation_.Observe(GetFocusManager());
+@@ -1191,6 +1196,15 @@ BrowserView::BrowserView(BrowserWindowIn
+     global_error_observation_.Observe(global_error_service);
    }
  
 +  if (base::FeatureList::IsEnabled(features::kCustomizableBrowserShortcuts)) {
@@ -33,9 +33,9 @@
 +  }
 +
  #if BUILDFLAG(IS_CHROMEOS)
-   on_locked_task_subscription_ =
-       ash::boca::OnTaskLockedController::From(browser_)
-@@ -1191,6 +1205,11 @@ BrowserView::BrowserView(BrowserWindowIn
+   // With the unified controller, LockedStateController handles the window
+   // updates done in OnLockedForOnTaskUpdated().
+@@ -1211,6 +1225,11 @@ BrowserView::BrowserView(BrowserWindowIn
  }
  
  BrowserView::~BrowserView() {
@@ -47,7 +47,7 @@
    // Remove the layout manager to avoid dangling. This needs to be earlier than
    // other cleanups that destroy views referenced in the layout manager.
    SetLayoutManager(nullptr);
-@@ -4270,6 +4289,10 @@ void BrowserView::OnWidgetActivationChan
+@@ -4383,6 +4402,10 @@ void BrowserView::OnWidgetActivationChan
  
    ExtensionKeybindingRegistryViews::From(browser_)->OnHostActivationChanged(
        active);
@@ -58,7 +58,7 @@
  }
  
  void BrowserView::OnWidgetBoundsChanged(views::Widget* widget,
-@@ -5760,7 +5783,20 @@ void BrowserView::LoadAccelerators() {
+@@ -5934,7 +5957,20 @@ void BrowserView::LoadAccelerators() {
        browser_->GetProfile()->IsOffTheRecord() &&
        browser_->GetProfile()->GetOTRProfileID().IsCaptivePortal();
  #endif
@@ -80,7 +80,7 @@
    for (const auto& entry : accelerator_list) {
      // In app mode, only allow accelerators of allowlisted commands to pass
      // through.
-@@ -5789,11 +5825,13 @@ void BrowserView::LoadAccelerators() {
+@@ -5963,11 +5999,13 @@ void BrowserView::LoadAccelerators() {
  #endif
  
      ui::Accelerator accelerator(entry.keycode, entry.modifiers);
@@ -96,9 +96,9 @@
 +    }
    }
  
-   // Register the Esc accelerators (both press and release) to ensure they are
-@@ -5813,6 +5851,33 @@ void BrowserView::LoadAccelerators() {
-   }
+ #if BUILDFLAG(IS_MAC)
+@@ -5996,6 +6034,33 @@ void BrowserView::LoadAccelerators() {
+ #endif
  }
  
 +void BrowserView::ReloadAccelerators() {
@@ -139,19 +139,19 @@
  #include "chrome/browser/ui/bookmarks/bookmark_bar_controller.h"
 +#include "chrome/browser/ui/browser_shortcuts/browser_shortcut_service.h"
  #include "chrome/browser/ui/browser_window.h"
- #include "chrome/browser/ui/immersive/immersive_mode_controller.h"
- #include "chrome/browser/ui/tabs/organizer/organizer_panel_controller.h"
-@@ -139,6 +140,7 @@ class BrowserView : public BrowserWindow
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+ #include "chrome/browser/ui/download_close_type.h"
+@@ -143,6 +144,7 @@ class BrowserView : public BrowserWindow
                      public views::ClientView,
                      public infobars::InfoBarContainer::Delegate,
                      public ImmersiveModeController::Observer,
 +                    public browser_shortcuts::BrowserShortcutService::Observer,
+                     public GlobalErrorObserver,
                      public views::FocusChangeListener,
                      public BookmarkBarController::Delegate {
-   METADATA_HEADER(BrowserView, views::ClientView)
-@@ -744,6 +746,9 @@ class BrowserView : public BrowserWindow
-   // ui::AcceleratorTarget:
-   bool AcceleratorPressed(const ui::Accelerator& accelerator) override;
+@@ -761,6 +763,9 @@ class BrowserView : public BrowserWindow
+   // GlobalErrorObserver:
+   void OnGlobalErrorsChanged() override;
  
 +  // browser_shortcuts::BrowserShortcutService::Observer:
 +  void OnBrowserShortcutsChanged() override;
@@ -159,7 +159,7 @@
    // ImmersiveModeController::Observer:
    void OnImmersiveFullscreenEntered() override;
    void OnImmersiveFullscreenExited() override;
-@@ -977,6 +982,8 @@ class BrowserView : public BrowserWindow
+@@ -994,6 +999,8 @@ class BrowserView : public BrowserWindow
    // Copy the accelerator table from the app resources into something we can
    // use.
    void LoadAccelerators();
@@ -168,7 +168,7 @@
  
    // Retrieves the command id for the specified Windows app command.
    int GetCommandIDForAppCommandID(int app_command_id) const;
-@@ -1268,6 +1275,8 @@ class BrowserView : public BrowserWindow
+@@ -1281,6 +1288,8 @@ class BrowserView : public BrowserWindow
  
    // A mapping between accelerators and command IDs.
    std::map<ui::Accelerator, int> accelerator_table_;
@@ -177,3 +177,13 @@
  
    // True if we have already been initialized.
    bool initialized_ = false;
+--- a/chrome/browser/ui/views/frame/BUILD.gn
++++ b/chrome/browser/ui/views/frame/BUILD.gn
+@@ -722,6 +722,7 @@ source_set("browser_view_header") {
+     "//chrome/browser/ui:browser_window_header",
+     "//chrome/browser/ui:download_close_type",
+     "//chrome/browser/ui/bookmarks",
++    "//chrome/browser/ui/browser_shortcuts",
+     "//chrome/browser/ui/browser_window",
+     "//chrome/browser/ui/global_error",
+     "//chrome/browser/ui/immersive:immersive_mode_controller",

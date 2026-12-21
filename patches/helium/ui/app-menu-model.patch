@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/toolbar/app_menu_model.cc
 +++ b/chrome/browser/ui/toolbar/app_menu_model.cc
-@@ -252,11 +252,6 @@ void AddSubMenuWithStringIdAndVectorIcon
+@@ -273,10 +273,6 @@ void AddSubMenuWithStringIdAndVectorIcon
                                       ui::SimpleMenuModel::kDefaultIconSize));
  }
  
@@ -8,40 +8,32 @@
 -  return features::IsRoundedIconsEnabled() ? kDevicesIcon
 -                                           : kDevicesChromeRefreshOldIcon;
 -}
--
- // Conditionally return the update app menu item title based on upgrade detector
- // state.
- std::u16string GetUpgradeDialogTitleText() {
-@@ -681,50 +676,8 @@ class SaveAndShareSubMenuModel : public
+ 
+ #if !BUILDFLAG(IS_CHROMEOS)
+ [[maybe_unused]]
+@@ -686,37 +682,8 @@ class SaveAndShareSubMenuModel : public
    SaveAndShareSubMenuModel& operator=(const SaveAndShareSubMenuModel&) = delete;
    ~SaveAndShareSubMenuModel() override = default;
  
 - private:
--  // Builds Send Tab to Self target device submenu when enhanced desktop UI is
--  // enabled.
--  void BuildSendTabToSelfSubmenu(BrowserWindowInterface* browser,
--                                 content::WebContents* web_contents);
+-  // Builds the Send Tab to Self submenu or simple menu item.
+-  void BuildSendTabToSelfItem(BrowserWindowInterface* browser);
 -
--  // Fallback helper to add simple Send Tab to Self menu item.
--  void BuildSendTabToSelfSimpleItem();
--
--  std::unique_ptr<send_tab_to_self::SendTabToSelfContextMenuDelegate>
--      send_tab_to_self_submenu_delegate_;
 -  std::unique_ptr<ui::SimpleMenuModel> send_tab_to_self_submenu_;
  };
  
--void SaveAndShareSubMenuModel::BuildSendTabToSelfSubmenu(
--    BrowserWindowInterface* browser,
--    content::WebContents* web_contents) {
--  CHECK(web_contents);
--
--  send_tab_to_self_submenu_delegate_ =
--      std::make_unique<send_tab_to_self::SendTabToSelfContextMenuDelegate>(
--          web_contents, send_tab_to_self::ShareEntryPoint::kShareMenu);
--  send_tab_to_self_submenu_ = std::make_unique<ui::SimpleMenuModel>(
--      send_tab_to_self_submenu_delegate_.get());
--  send_tab_to_self_submenu_delegate_->PopulateSubmenu(
--      send_tab_to_self_submenu_.get());
+-void SaveAndShareSubMenuModel::BuildSendTabToSelfItem(
+-    BrowserWindowInterface* browser) {
+-  send_tab_to_self_submenu_ =
+-      send_tab_to_self::SendTabToSelfSubMenuModel::MaybeCreateForTab(
+-          browser->tab_strip_model()->GetActiveWebContents(),
+-          send_tab_to_self::ShareEntryPoint::kShareMenu);
+-  if (!send_tab_to_self_submenu_) {
+-    AddItemWithStringIdAndVectorIcon(this, IDC_SEND_TAB_TO_SELF,
+-                                     IDS_MENU_SEND_TAB_TO_SELF,
+-                                     GetSendTabToSelfIcon());
+-    return;
+-  }
 -
 -  AddSubMenuWithStringIdAndIcon(
 -      IDC_SEND_TAB_TO_SELF, IDS_MENU_SEND_TAB_TO_SELF,
@@ -54,44 +46,19 @@
 -                        send_tab_to_self::kSendTabToSelfEnhancedDesktopUIv2));
 -}
 -
--void SaveAndShareSubMenuModel::BuildSendTabToSelfSimpleItem() {
--  AddItemWithStringIdAndVectorIcon(this, IDC_SEND_TAB_TO_SELF,
--                                   IDS_MENU_SEND_TAB_TO_SELF,
--                                   GetSendTabToSelfIcon());
--}
--
  SaveAndShareSubMenuModel::SaveAndShareSubMenuModel(
      ui::SimpleMenuModel::Delegate* delegate,
      BrowserWindowInterface* browser)
-@@ -773,27 +726,6 @@ SaveAndShareSubMenuModel::SaveAndShareSu
+@@ -765,8 +732,6 @@ SaveAndShareSubMenuModel::SaveAndShareSu
            features::IsRoundedIconsEnabled() ? vector_icons::kLinkIcon
                                              : kLinkChromeRefreshOldIcon);
  
--      // WebContents is required to query target devices and display state for
--      // Send Tab to Self.
--      content::WebContents* web_contents =
--          browser->tab_strip_model()->GetActiveWebContents();
--      std::optional<send_tab_to_self::EntryPointDisplayReason> reason =
--          web_contents
--              ? send_tab_to_self::GetEntryPointDisplayReason(web_contents)
--              : std::nullopt;
--
--      // When enhanced desktop UI v2 feature flag is enabled and feature is
--      // offered, build submenu with available devices. Otherwise, build simple
--      // command item.
--      if (web_contents &&
--          base::FeatureList::IsEnabled(
--              send_tab_to_self::kSendTabToSelfEnhancedDesktopUIv2) &&
--          reason == send_tab_to_self::EntryPointDisplayReason::kOfferFeature) {
--        BuildSendTabToSelfSubmenu(browser, web_contents);
--      } else {
--        BuildSendTabToSelfSimpleItem();
--      }
+-      BuildSendTabToSelfItem(browser);
 -
        AddItemWithStringIdAndVectorIcon(
            this, IDC_QRCODE_GENERATOR, IDS_APP_MENU_CREATE_QR_CODE,
            features::IsRoundedIconsEnabled() ? kQrCodeIcon
-@@ -808,11 +740,6 @@ SaveAndShareSubMenuModel::SaveAndShareSu
+@@ -781,11 +746,6 @@ SaveAndShareSubMenuModel::SaveAndShareSu
    }
  }
  
@@ -103,7 +70,7 @@
  }  // namespace
  
  ////////////////////////////////////////////////////////////////////////////////
-@@ -930,48 +857,6 @@ void ToolsMenuModel::Build(BrowserWindow
+@@ -944,47 +904,6 @@ void ToolsMenuModel::Build(BrowserWindow
        this, IDC_NAME_WINDOW, IDS_NAME_WINDOW,
        features::IsRoundedIconsEnabled() ? kWebAssetIcon : kNameWindowOldIcon);
  
@@ -142,17 +109,16 @@
 -  AddSeparator(ui::NORMAL_SEPARATOR);
 -
 -  AddItemWithStringIdAndVectorIcon(
--      this, IDC_SHOW_READING_MODE_SIDE_PANEL, IDS_SHOW_READING_MODE_SIDE_PANEL,
+-      this, IDC_SHOW_READING_MODE, IDS_SHOW_READING_MODE_SIDE_PANEL,
 -      features::IsRoundedIconsEnabled() ? kMenuBookIcon
 -                                        : kMenuBookChromeRefreshOldIcon);
--  SetElementIdentifierAt(
--      GetIndexOfCommandId(IDC_SHOW_READING_MODE_SIDE_PANEL).value(),
--      kReadingModeMenuItem);
+-  SetElementIdentifierAt(GetIndexOfCommandId(IDC_SHOW_READING_MODE).value(),
+-                         kReadingModeMenuItem);
 -
    AddSeparator(ui::NORMAL_SEPARATOR);
  
    AddItemWithStringIdAndVectorIcon(
-@@ -1017,6 +902,12 @@ void ToolsMenuModel::Build(BrowserWindow
+@@ -1030,6 +949,12 @@ void ToolsMenuModel::Build(BrowserWindow
        }
      }
    }
@@ -165,7 +131,7 @@
  }
  
  ////////////////////////////////////////////////////////////////////////////////
-@@ -1788,14 +1679,6 @@ void AppMenuModel::LogMenuMetrics(int co
+@@ -1857,14 +1782,6 @@ void AppMenuModel::LogMenuMetrics(int co
        }
        LogMenuAction(MENU_ACTION_SAFETY_HUB_MANAGE_EXTENSIONS);
        break;
@@ -177,13 +143,14 @@
 -            is_vertical, tabs::VerticalTabStripEntryPoint::kAppMenu);
 -      }
 -      break;
-     default: {
-       if (IsOtherProfileCommand(command_id)) {
-         if (!uma_action_recorded_) {
-@@ -1913,24 +1796,8 @@ void AppMenuModel::Build() {
+     case IDC_CHROME_ENTERPRISE_RELEASE_NOTES:
+       if (!uma_action_recorded_) {
+         base::UmaHistogramMediumTimes(
+@@ -1993,26 +1910,8 @@ void AppMenuModel::Build() {
    // Build (and, by extension, Init) should only be called once.
-   DCHECK_EQ(0u, GetItemCount());
+   CHECK_EQ(0u, GetItemCount(), base::NotFatalUntil::M162);
  
+-  bool has_scheduled_restart_item = false;
 -  if (app_menu_icon_controller_ &&
 -      app_menu_icon_controller_->GetTypeAndSeverity().type ==
 -          AppMenuIconController::IconType::kUpgradeNotification) {
@@ -197,17 +164,18 @@
 -      AddItemWithIcon(IDC_UPGRADE_DIALOG, GetUpgradeDialogTitleText(),
 -                      update_icon);
 -      AddSeparator(ui::SPACING_SEPARATOR);
+-      has_scheduled_restart_item = AddScheduledRestartMenuItem();
 -    }
 -  }
 -
 -  if (AddSafetyHubMenuItem() || AddGlobalErrorMenuItems() ||
--      AddDefaultBrowserMenuItems()) {
+-      AddDefaultBrowserMenuItems() || has_scheduled_restart_item) {
 +  if (AddGlobalErrorMenuItems() || AddDefaultBrowserMenuItems() ||
 +      AddUpgradeMenuItem()) {
      AddSeparator(ui::NORMAL_SEPARATOR);
    }
    int new_tab_string_id = IDS_NEW_TAB;
-@@ -1975,37 +1842,6 @@ void AppMenuModel::Build() {
+@@ -2057,37 +1956,6 @@ void AppMenuModel::Build() {
  
    AddSeparator(ui::NORMAL_SEPARATOR);
  
@@ -245,7 +213,7 @@
    if (!browser_->GetProfile()->IsOffTheRecord()) {
      auto recent_tabs_sub_menu =
          std::make_unique<RecentTabsSubMenuModel>(provider_, browser_);
-@@ -2030,7 +1866,7 @@ void AppMenuModel::Build() {
+@@ -2126,7 +1994,7 @@ void AppMenuModel::Build() {
          std::make_unique<BookmarkSubMenuModel>(this, browser_);
  
      AddSubMenuWithStringIdAndVectorIcon(
@@ -254,14 +222,35 @@
          bookmark_sub_menu_model_.get(),
          features::IsRoundedIconsEnabled() ? kStarIcon
                                            : kBookmarksListsMenuOldIcon);
-@@ -2052,29 +1888,11 @@ void AppMenuModel::Build() {
+@@ -2148,50 +2016,11 @@ void AppMenuModel::Build() {
          kTabGroupsMenuItem);
    }
  
--  // Extensions sub menu.
--  if (ArePromotionsEnabled() &&
--      base::FeatureList::IsEnabled(features::kExtensionsCollapseMainMenu) &&
--      !extensions::ui_util::HasManageableExtensions(browser_->GetProfile())) {
+-  // Extensions and Skills sub menu.
+-  auto* skills_and_extensions_action = actions::ActionManager::Get().FindAction(
+-      kActionSkillsAndExtensionsSubmenu,
+-      BrowserActions::From(browser_)->root_action_item());
+-  if (skills_and_extensions_action &&
+-      skills_and_extensions_action->GetVisible()) {
+-    sub_menus_.push_back(std::make_unique<SkillsAndExtensionsMenuModel>(this));
+-    AddSubMenuWithStringIdAndVectorIcon(
+-        this, kSkillsAndExtensionsMenuPlaceholder,
+-        IDS_EXTENSIONS_AND_SKILLS_MENU, sub_menus_.back().get(),
+-        features::IsRoundedIconsEnabled()
+-            ? vector_icons::kChromeExtensionIcon
+-            : vector_icons::kExtensionChromeRefreshOldIcon);
+-    SetElementIdentifierAt(
+-        GetIndexOfCommandId(kSkillsAndExtensionsMenuPlaceholder).value(),
+-        kSkillsAndExtensionsMenuItem);
+-    SetIsNewFeatureAt(
+-        GetIndexOfCommandId(kSkillsAndExtensionsMenuPlaceholder).value(),
+-        BrowserUserEducationInterface::From(browser())->MaybeShowNewBadgeFor(
+-            features::kSkillsAndExtensionsAppMenu));
+-  } else if (ArePromotionsEnabled() &&
+-             base::FeatureList::IsEnabled(
+-                 features::kExtensionsCollapseMainMenu) &&
+-             !extensions::ui_util::HasManageableExtensions(
+-                 browser_->GetProfile())) {
 -    AddItemWithStringIdAndVectorIcon(
 -        this, IDC_FIND_EXTENSIONS, IDS_FIND_EXTENSIONS,
 -        features::IsRoundedIconsEnabled()
@@ -289,17 +278,7 @@
  
    AddItemWithStringIdAndVectorIcon(
        this, IDC_CLEAR_BROWSING_DATA, IDS_CLEAR_BROWSING_DATA,
-@@ -2124,9 +1942,6 @@ void AppMenuModel::Build() {
-             lens::features::kLensOverlay));
-   }
- 
--  AddItemWithStringIdAndVectorIcon(this, IDC_SHOW_TRANSLATE, IDS_SHOW_TRANSLATE,
--                                   vector_icons::kGTranslateIcon);
--
-   CreateFindAndEditSubMenu();
- 
-   sub_menus_.push_back(
-@@ -2188,16 +2003,19 @@ void AppMenuModel::Build() {
+@@ -2360,16 +2189,19 @@ void AppMenuModel::Build() {
  #endif
  #endif
  
@@ -325,7 +304,7 @@
    // On Chrome OS, similar UI is displayed in the system tray menu, instead of
    // this menu.
  #if !BUILDFLAG(IS_CHROMEOS)
-@@ -2299,35 +2117,23 @@ bool AppMenuModel::AddDefaultBrowserMenu
+@@ -2488,29 +2320,23 @@ bool AppMenuModel::AddDefaultBrowserMenu
    return false;
  }
  
@@ -355,13 +334,7 @@
 -    return false;
 +    return true;
    }
--  base::UmaHistogramEnumeration("Settings.SafetyHub.Impression",
--                                safety_hub::SafetyHubSurfaces::kThreeDotMenu);
--  base::UmaHistogramEnumeration(
--      "Settings.SafetyHub.EntryPointImpression",
--      safety_hub::SafetyHubEntryPoint::kMenuNotifications);
--  base::UmaHistogramEnumeration("Settings.SafetyHub.MenuNotificationImpression",
--                                notification->module);
+-  safety_hub_util::LogMenuNotificationImpression(notification->module);
 -  const auto safety_hub_icon = ui::ImageModel::FromVectorIcon(
 -      features::IsRoundedIconsEnabled() ? kSecurityIcon : kSecurityOldIcon,
 -      ui::kColorMenuIcon, kDefaultIconSize);
@@ -378,7 +351,7 @@
  bool AppMenuModel::AddHeliumSchemaItem() {
 --- a/chrome/browser/ui/toolbar/app_menu_model.h
 +++ b/chrome/browser/ui/toolbar/app_menu_model.h
-@@ -335,6 +335,9 @@ class AppMenuModel : public ui::SimpleMe
+@@ -400,6 +400,9 @@ class AppMenuModel : public ui::SimpleMe
    // Adds a nag to review Helium services permission changes
    bool AddHeliumSchemaItem();
  

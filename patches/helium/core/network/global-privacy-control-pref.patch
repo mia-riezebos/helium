@@ -1,6 +1,6 @@
 --- a/chrome/common/pref_names.h
 +++ b/chrome/common/pref_names.h
-@@ -907,6 +907,10 @@ inline constexpr char kEnableReferrers[]
+@@ -776,6 +776,10 @@ inline constexpr char kEnableReferrers[]
  // Whether to send the DNT header.
  inline constexpr char kEnableDoNotTrack[] = "enable_do_not_track";
  
@@ -69,7 +69,7 @@
    if (!data.ReadWebrtcIpHandlingPolicy(&out->webrtc_ip_handling_policy))
 --- a/chrome/browser/renderer_preferences_util.cc
 +++ b/chrome/browser/renderer_preferences_util.cc
-@@ -155,15 +155,8 @@ void UpdateFromSystemSettings(blink::Ren
+@@ -156,15 +156,8 @@ void UpdateFromSystemSettings(blink::Ren
    prefs->enable_referrers = pref_service->GetBoolean(prefs::kEnableReferrers);
    prefs->enable_do_not_track =
        pref_service->GetBoolean(prefs::kEnableDoNotTrack);
@@ -89,7 +89,7 @@
  
 --- a/chrome/browser/ui/prefs/pref_watcher.cc
 +++ b/chrome/browser/ui/prefs/pref_watcher.cc
-@@ -167,6 +167,8 @@ PrefWatcher::PrefWatcher(Profile* profil
+@@ -171,6 +171,8 @@ PrefWatcher::PrefWatcher(Profile* profil
  
    profile_pref_change_registrar_.Add(prefs::kViewSourceLineWrappingEnabled,
                                       renderer_callback);
@@ -111,7 +111,7 @@
    CreateResourceLoadInfoNotifierWrapper() {
 --- a/third_party/blink/renderer/core/frame/local_frame_client.h
 +++ b/third_party/blink/renderer/core/frame/local_frame_client.h
-@@ -287,6 +287,7 @@ class CORE_EXPORT LocalFrameClient : pub
+@@ -286,6 +286,7 @@ class CORE_EXPORT LocalFrameClient : pub
    virtual std::optional<blink::UserAgentMetadata> UserAgentMetadata() = 0;
  
    virtual String DoNotTrackValue() = 0;
@@ -121,7 +121,7 @@
  
 --- a/third_party/blink/renderer/core/frame/local_frame_client_impl.h
 +++ b/third_party/blink/renderer/core/frame/local_frame_client_impl.h
-@@ -195,6 +195,7 @@ class CORE_EXPORT LocalFrameClientImpl f
+@@ -197,6 +197,7 @@ class CORE_EXPORT LocalFrameClientImpl f
    String UserAgent() override;
    std::optional<blink::UserAgentMetadata> UserAgentMetadata() override;
    String DoNotTrackValue() override;
@@ -131,7 +131,7 @@
                            HTMLFrameOwnerElement*) override;
 --- a/third_party/blink/renderer/core/frame/local_frame_client_impl.cc
 +++ b/third_party/blink/renderer/core/frame/local_frame_client_impl.cc
-@@ -990,6 +990,11 @@ String LocalFrameClientImpl::DoNotTrackV
+@@ -989,6 +989,11 @@ String LocalFrameClientImpl::DoNotTrackV
    return String();
  }
  
@@ -204,7 +204,7 @@
    ResourceFetcher* Fetcher() override;
 --- a/third_party/blink/renderer/core/workers/worker_or_worklet_global_scope.cc
 +++ b/third_party/blink/renderer/core/workers/worker_or_worklet_global_scope.cc
-@@ -385,6 +385,11 @@ void WorkerOrWorkletGlobalScope::Initial
+@@ -401,6 +401,11 @@ void WorkerOrWorkletGlobalScope::Initial
    }
  }
  
@@ -259,7 +259,7 @@
      }
 --- a/content/renderer/render_frame_impl.cc
 +++ b/content/renderer/render_frame_impl.cc
-@@ -4700,8 +4700,10 @@ void RenderFrameImpl::FinalizeRequestInt
+@@ -4684,8 +4684,10 @@ void RenderFrameImpl::FinalizeRequestInt
      request.SetHttpHeaderField(
          blink::WebString::FromUtf8(blink::kDoNotTrackHeader), "1");
    }
@@ -272,7 +272,7 @@
      request.SetHttpHeaderField(
          blink::WebString::FromUtf8(blink::kGlobalPrivacyControlHeader), "1");
      blink::MaybeRecordGlobalPrivacyControlSourceMetric(
-@@ -4959,6 +4961,14 @@ void RenderFrameImpl::DidCreateScriptCon
+@@ -4944,6 +4946,14 @@ void RenderFrameImpl::DidCreateScriptCon
    v8::MicrotasksScope microtasks(GetAgentGroupScheduler().Isolate(),
                                   context->GetMicrotaskQueue(),
                                   v8::MicrotasksScope::kDoNotRunMicrotasks);
@@ -289,7 +289,7 @@
          IsMainFrame())) &&
 --- a/third_party/blink/public/common/global_privacy_control/global_privacy_control_util.h
 +++ b/third_party/blink/public/common/global_privacy_control/global_privacy_control_util.h
-@@ -26,6 +26,11 @@ enum class GPCSignalSourceType {
+@@ -27,6 +27,11 @@ enum class GPCSignalSourceType {
  };
  // LINT.ThenChange(//tools/metrics/histograms/metadata/network/enums.xml:GPCSignalSourceType)
  
@@ -303,7 +303,7 @@
  // available, but not whether to include headers.
 --- a/third_party/blink/common/global_privacy_control/global_privacy_control_util.cc
 +++ b/third_party/blink/common/global_privacy_control/global_privacy_control_util.cc
-@@ -50,4 +50,9 @@ void MaybeRecordGlobalPrivacyControlSour
+@@ -56,4 +56,9 @@ void MaybeRecordGlobalPrivacyControlSour
    }
  }
  
@@ -315,7 +315,7 @@
  }  // namespace blink
 --- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
 +++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
-@@ -500,6 +500,8 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
+@@ -492,6 +492,8 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
    (*s_allowlist)[::prefs::kEnableDoNotTrack] = settings_api::PrefType::kBoolean;
    (*s_allowlist)[universal_optout::prefs::kUniversalOptOutEnabled] =
        settings_api::PrefType::kBoolean;
@@ -326,18 +326,18 @@
    (*s_allowlist)[::prefs::kSearchSuggestEnabled] =
 --- a/third_party/blink/public/web/web_v8_features.h
 +++ b/third_party/blink/public/web/web_v8_features.h
-@@ -35,6 +35,8 @@ class BLINK_EXPORT WebV8Features {
- 
-   static void EnableUnboundedElement(v8::Local<v8::Context>, bool);
+@@ -52,6 +52,8 @@ class BLINK_EXPORT WebV8Features {
+   static void EnableUnboundedElement(v8::Local<v8::Context>,
+                                      UnboundedElementPrivilege);
  
 +  static void EnableGlobalPrivacyControl(v8::Local<v8::Context>, bool);
 +
-   // Protected memory values require initialization before they can be used.
-   // This method is used to perform that initialization of the static protected
-   // memory bool is used to track if MojoJS has been properly enabled for a
+   // A static protected memory bool is used to track if MojoJS has been properly
+   // enabled for a render frame in the current process. This method is used to
+   // update that bool, indicating that MojoJS is allowed to be enabled for any
 --- a/third_party/blink/renderer/core/context_features/context_feature_settings.h
 +++ b/third_party/blink/renderer/core/context_features/context_feature_settings.h
-@@ -86,6 +86,14 @@ class CORE_EXPORT ContextFeatureSettings
+@@ -71,6 +71,14 @@ class CORE_EXPORT ContextFeatureSettings
    }
    bool isUnboundedElementEnabled() const;
  
@@ -352,17 +352,17 @@
    void Trace(Visitor*) const override;
  
   private:
-@@ -93,6 +101,7 @@ class CORE_EXPORT ContextFeatureSettings
-   bool enable_mojo_js_file_system_access_helper_ = false;
-   bool enable_private_aggregation_in_shared_storage_ = false;
+@@ -79,6 +87,7 @@ class CORE_EXPORT ContextFeatureSettings
    bool enable_unbounded_element_ = false;
+   UnboundedElementPrivilege unbounded_element_privilege_ =
+       UnboundedElementPrivilege::kNone;
 +  bool enable_global_privacy_control_ = false;
+ };
  
-   // Protected memory bool that indicates if MojoJS bindings are allowed to be
-   // enabled for any given context of the process. Should be set to true by
+ }  // namespace blink
 --- a/third_party/blink/renderer/core/exported/web_v8_features.cc
 +++ b/third_party/blink/renderer/core/exported/web_v8_features.cc
-@@ -106,6 +106,18 @@ void WebV8Features::EnableUnboundedEleme
+@@ -108,6 +108,18 @@ void WebV8Features::EnableUnboundedEleme
  }
  
  // static
@@ -378,8 +378,8 @@
 +}
 +
 +// static
- void WebV8Features::InitializeMojoJSAllowedProtectedMemory() {
-   ContextFeatureSettings::InitializeMojoJSAllowedProtectedMemory();
+ void WebV8Features::AllowMojoJSPerContextForProcess() {
+   blink::AllowMojoJSPerContextForProcess();
  }
 --- a/third_party/blink/renderer/modules/global_privacy_control/navigator_global_privacy_control.idl
 +++ b/third_party/blink/renderer/modules/global_privacy_control/navigator_global_privacy_control.idl
@@ -408,7 +408,7 @@
  #include "third_party/blink/renderer/core/execution_context/agent.h"
  #include "third_party/blink/renderer/core/inspector/worker_thread_debugger.h"
  #include "third_party/blink/renderer/core/origin_trials/origin_trial_context.h"
-@@ -287,6 +289,12 @@ void WorkerOrWorkletScriptController::Pr
+@@ -263,6 +265,12 @@ void WorkerOrWorkletScriptController::Pr
  
    v8::HandleScope handle_scope(isolate_);
  

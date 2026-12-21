@@ -1,48 +1,28 @@
 --- a/chrome/browser/ui/browser_actions.cc
 +++ b/chrome/browser/ui/browser_actions.cc
-@@ -132,8 +132,6 @@
- #include "chrome/browser/ui/profiles/profile_view_utils.h"
+@@ -148,7 +148,6 @@
  #include "chrome/browser/ui/read_anything/read_anything_entry_point_controller.h"
+ #include "chrome/browser/ui/safety_hub/safety_hub_util.h"
  #include "chrome/browser/ui/search/omnibox_utils.h"
 -#include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_bubble.h"
--#include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_toolbar_icon_controller.h"
  #include "chrome/browser/ui/side_panel/side_panel_action_callback.h"
  #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
  #include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
-@@ -162,7 +160,6 @@
- #include "chrome/browser/ui/views/location_bar/record_replay_page_action_controller.h"
- #include "chrome/browser/ui/views/media_router/cast_browser_controller.h"
- #include "chrome/browser/ui/views/page_info/page_info_view_factory.h"
--#include "chrome/browser/ui/views/send_tab_to_self/send_tab_to_self_toolbar_bubble_controller.h"
- #include "chrome/browser/ui/views/side_panel/comments/comments_side_panel_coordinator.h"
- #include "chrome/browser/ui/views/side_panel/history/history_side_panel_coordinator.h"
- #include "chrome/browser/ui/views/side_panel/history_clusters/history_clusters_side_panel_utils.h"
-@@ -395,24 +392,6 @@ void BrowserActions::InitializeSidePanel
-                       kActionSidePanelShowBookmarks, bwi, true)
+@@ -543,13 +542,6 @@ void BrowserActions::InitializeSidePanel
+               CreateToggleSidePanelActionCallback(
+                   SidePanelEntryKey(SidePanelEntryId::kBookmarks), bwi)))
            .Build());
-   root_action_item_->AddChild(
+-  root_action_item_->AddChild(
 -      SidePanelAction(SidePanelEntryId::kReadingList, IDS_READ_LATER_TITLE,
 -                      IDS_READ_LATER_TITLE,
 -                      features::IsRoundedIconsEnabled() ? kListAltIcon
 -                                                        : kReadingListOldIcon,
 -                      kActionSidePanelShowReadingList, bwi, true)
 -          .Build());
--  if (TabsFromOtherDevicesSidePanelCoordinator::IsSupported(profile)) {
--    root_action_item_->AddChild(
--        SidePanelAction(SidePanelEntryId::kTabsFromOtherDevices,
--                        IDS_SIDE_PANEL_TABS_FROM_OTHER_DEVICES_TITLE,
--                        IDS_SIDE_PANEL_TABS_FROM_OTHER_DEVICES_TITLE,
--                        features::IsRoundedIconsEnabled()
--                            ? kDevicesIcon
--                            : kDevicesChromeRefreshOldIcon,
--                        kActionSidePanelShowTabsFromOtherDevices, bwi, true)
--            .Build());
--  }
--  root_action_item_->AddChild(
-       SidePanelAction(SidePanelEntryId::kAboutThisSite,
-                       IDS_PAGE_INFO_ABOUT_THIS_PAGE_TITLE,
-                       IDS_PAGE_INFO_ABOUT_THIS_PAGE_TITLE,
-@@ -428,24 +407,6 @@ void BrowserActions::InitializeSidePanel
+   if (profile->IsRegularProfile() &&
+       base::FeatureList::IsEnabled(features::kTabsFromOtherDevicesSidePanel)) {
+     root_action_item_->AddChild(
+@@ -578,24 +570,6 @@ void BrowserActions::InitializeSidePanel
                            : vector_icons::kEditChromeRefreshOldIcon,
                        kActionSidePanelShowCustomizeChrome, bwi, false)
            .Build());
@@ -64,11 +44,41 @@
 -          kActionSidePanelShowMerchantTrust, bwi, false)
 -          .Build());
 -
-   if (side_panel::history_clusters::
-           IsHistoryClustersSidePanelSupportedForProfile(profile) &&
-       !HistorySidePanelCoordinator::IsSupported()) {
-@@ -554,51 +515,6 @@ void BrowserActions::InitializeSidePanel
-               ui::kColorIcon))
+   if (history_clusters::IsSidePanelSupported(profile) &&
+       !base::FeatureList::IsEnabled(features::kByDateHistoryInSidePanel)) {
+     root_action_item_->AddChild(
+@@ -631,29 +605,6 @@ void BrowserActions::InitializeSidePanel
+           base::BindRepeating(
+               [](BrowserWindowInterface* bwi, actions::ActionItem* item,
+                  actions::ActionInvocationContext context) {
+-                read_anything::ReadAnythingEntryPointController::
+-                    InvokePageAction(bwi, context);
+-              },
+-              bwi))
+-          .SetActionId(kActionSidePanelShowReadAnything)
+-          .SetText(l10n_util::GetStringUTF16(IDS_READING_MODE_TITLE))
+-          .SetTooltipText(l10n_util::GetStringFUTF16(IDS_READING_MODE_TOOLTIP,
+-                                                     reading_mode_shortcut))
+-          .SetImage(ui::ImageModel::FromVectorIcon(
+-              features::IsRoundedIconsEnabled() ? kMenuBookIcon
+-                                                : kMenuBookChromeRefreshOldIcon,
+-              ui::kColorIcon))
+-          .SetProperty(
+-              actions::kActionItemPinnableKey,
+-              static_cast<std::underlying_type_t<actions::ActionPinnableState>>(
+-                  actions::ActionPinnableState::kPinnable))
+-          .Build());
+-
+-  root_action_item_->AddChild(
+-      actions::ActionItem::Builder(
+-          base::BindRepeating(
+-              [](BrowserWindowInterface* bwi, actions::ActionItem* item,
+-                 actions::ActionInvocationContext context) {
+                 read_anything::ReadAnythingEntryPointController::ToggleUI(
+                     bwi, read_anything::mojom::ReadAnythingOpenTrigger::
+                              kKeyboardShortcut);
+@@ -699,51 +650,6 @@ void BrowserActions::InitializeSidePanel
+           .SetAccelerator(reading_mode_accelerator)
            .Build());
  
 -  if (lens::features::IsLensOverlayEnabled()) {
@@ -116,16 +126,15 @@
 -                      kActionSidePanelShowLens, bwi, false)
 -          .Build());
 -
-   if (CommentsSidePanelCoordinator::IsSupported()) {
+   if (base::FeatureList::IsEnabled(
+           collaboration::features::kCollaborationComments)) {
      root_action_item_->AddChild(
-         SidePanelAction(SidePanelEntryId::kComments,
-@@ -930,68 +846,6 @@ void BrowserActions::InitializePageActio
+@@ -1150,66 +1056,6 @@ void BrowserActions::InitializePageActio
            base::BindRepeating(
                [](BrowserWindowInterface* bwi, actions::ActionItem* item,
                   actions::ActionInvocationContext context) {
--                auto* tab_helper = bwi->GetActiveTabInterface()
--                                       ->GetTabFeatures()
--                                       ->commerce_ui_tab_helper();
+-                auto* tab_helper = commerce::CommerceUiTabHelper::From(
+-                    bwi->GetActiveTabInterface());
 -                CHECK(tab_helper);
 -
 -                tab_helper->OnPriceInsightsIconClicked();
@@ -150,17 +159,16 @@
 -          base::BindRepeating(
 -              [](BrowserWindowInterface* bwi, actions::ActionItem* item,
 -                 actions::ActionInvocationContext context) {
--                auto* tab_features =
--                    bwi->GetActiveTabInterface()->GetTabFeatures();
--                CHECK(tab_features);
+-                auto* tab_interface = bwi->GetActiveTabInterface();
+-                CHECK(tab_interface);
 -                auto* page_action_controller =
 -                    commerce::DiscountsPageActionViewController::From(
--                        *bwi->GetActiveTabInterface());
+-                        *tab_interface);
 -                CHECK(page_action_controller);
 -                page_action_controller->MaybeShowBubble(/*from_user=*/true);
 -
 -                auto* commerce_ui_tab_helper =
--                    tab_features->commerce_ui_tab_helper();
+-                    commerce::CommerceUiTabHelper::From(tab_interface);
 -                CHECK(commerce_ui_tab_helper);
 -
 -                commerce::metrics::DiscountsMetricCollector::
@@ -188,7 +196,7 @@
                  auto* tab_interface = bwi->GetActiveTabInterface();
                  CHECK(tab_interface);
  
-@@ -1012,7 +866,6 @@ void BrowserActions::InitializePageActio
+@@ -1230,7 +1076,6 @@ void BrowserActions::InitializePageActio
  
  void BrowserActions::InitializeChromeMenuActions() {
    Profile* const profile = base::to_address(profile_);
@@ -196,27 +204,25 @@
    BrowserWindowInterface* const bwi = base::to_address(bwi_);
    const bool is_guest_session = profile->IsGuestSession();
  
-@@ -1374,45 +1227,6 @@ void BrowserActions::InitializeChromeMen
-                                             : kDeveloperToolsOldIcon)
+@@ -1616,31 +1461,6 @@ void BrowserActions::InitializeChromeMen
+           .SetAccelerator(GetAcceleratorForCommandId(IDC_DEV_TOOLS))
            .Build());
  
--  if (send_tab_to_self::SendTabToSelfToolbarIconController::CanShowOnBrowser(
--          bwi)) {
+-  if (bwi->GetType() == BrowserWindowInterface::TYPE_NORMAL) {
 -    root_action_item_->AddChild(
 -        ChromeMenuAction(
 -            base::BindRepeating(
 -                [](BrowserWindowInterface* bwi, TabStripModel* tab_strip_model,
 -                   actions::ActionItem* item,
 -                   actions::ActionInvocationContext context) {
--                  auto* const bubble_controller = send_tab_to_self::
--                      SendTabToSelfToolbarBubbleController::From(bwi);
--                  if (bubble_controller->IsBubbleShowing()) {
--                    bubble_controller->HideBubble();
--                  } else {
--                    send_tab_to_self::ShowBubble(
--                        tab_strip_model->GetActiveWebContents(),
--                        send_tab_to_self::ShareEntryPoint::kToolbarIcon);
+-                  if (context.GetProperty(chrome::kActionInvocationSourceKey) ==
+-                      chrome::ActionInvocationSource::kAppMenu) {
+-                    chrome::SendTabToSelf(bwi);
+-                    return;
 -                  }
+-                  send_tab_to_self::ShowBubble(
+-                      tab_strip_model->GetActiveWebContents(),
+-                      send_tab_to_self::ShareEntryPoint::kToolbarIcon);
 -                },
 -                bwi, tab_strip_model),
 -            kActionSendTabToSelf, IDS_SEND_TAB_TO_SELF, IDS_SEND_TAB_TO_SELF,
@@ -227,22 +233,10 @@
 -            .Build());
 -  }
 -
--  root_action_item_->AddChild(
--      ChromeMenuAction(
--          base::BindRepeating(
--              [](BrowserWindowInterface* bwi, actions::ActionItem* item,
--                 actions::ActionInvocationContext context) {
--                chrome::ShowTranslateBubble(bwi);
--              },
--              bwi),
--          kActionShowTranslate, IDS_SHOW_TRANSLATE, IDS_TOOLTIP_TRANSLATE,
--          vector_icons::kGTranslateIcon)
--          .Build());
--
    root_action_item_->AddChild(
-       actions::ActionItem::Builder(
+       ChromeMenuAction(
            base::BindRepeating(
-@@ -1474,81 +1288,6 @@ void BrowserActions::InitializeChromeMen
+@@ -1715,81 +1535,6 @@ void BrowserActions::InitializeChromeMen
            .SetVisible(!sharing_hub::SharingIsDisabledByPolicy(profile))
            .Build());
  
@@ -324,7 +318,7 @@
    // TODO(crbug.com/435220196): Ideally this action would have
    // ChromeLabsCoordinator passed in as a dependency directly.
    if (IsChromeLabsEnabled() && !web_app::AppBrowserController::IsWebApp(bwi)) {
-@@ -1569,38 +1308,6 @@ void BrowserActions::InitializeChromeMen
+@@ -1810,38 +1555,6 @@ void BrowserActions::InitializeChromeMen
  
    root_action_item_->AddChild(
        ChromeMenuAction(
@@ -363,24 +357,9 @@
            base::BindRepeating([](actions::ActionItem* item,
                                   actions::ActionInvocationContext context) {
              profiles::SwitchToGuestProfile();
---- a/chrome/browser/ui/views/translate/translate_bubble_controller.cc
-+++ b/chrome/browser/ui/views/translate/translate_bubble_controller.cc
-@@ -48,11 +48,7 @@ const char kTranslatePartialTranslationS
- 
- actions::ActionItem* GetTranslateActionItem(
-     actions::ActionItem* root_action_item) {
--  actions::ActionItem* translate_action_item =
--      actions::ActionManager::Get().FindAction(kActionShowTranslate,
--                                               root_action_item);
--  CHECK(translate_action_item);
--  return translate_action_item;
-+  return nullptr;
- }
- 
- }  // namespace
 --- a/chrome/browser/ui/web_applications/app_browser_controller.cc
 +++ b/chrome/browser/ui/web_applications/app_browser_controller.cc
-@@ -434,12 +434,8 @@ std::vector<actions::ActionId> AppBrowse
+@@ -467,12 +467,8 @@ std::vector<actions::ActionId> AppBrowse
  
    std::vector<actions::ActionId> types_enabled = {
        kActionFind,
@@ -393,7 +372,7 @@
    };
  
  #if DCHECK_IS_ON()
-@@ -461,10 +457,7 @@ AppBrowserController::GetTitleBarPageAct
+@@ -495,10 +491,7 @@ AppBrowserController::GetTitleBarPageAct
  
    std::vector<PageActionIconType> types_enabled;
    types_enabled.push_back(PageActionIconType::kFind);
@@ -406,7 +385,7 @@
  }
 --- a/chrome/browser/ui/passwords/manage_passwords_ui_controller.cc
 +++ b/chrome/browser/ui/passwords/manage_passwords_ui_controller.cc
-@@ -1307,7 +1307,9 @@ void ManagePasswordsUIController::Update
+@@ -1346,7 +1346,9 @@ void ManagePasswordsUIController::Update
  
    // Update the visibility of the page action based on the current state
    // and the passwords action item.
@@ -419,10 +398,10 @@
      PasswordBubbleViewBase::CloseCurrentBubble();
 --- a/chrome/browser/ui/autofill/autofill_bubble_controller_base.cc
 +++ b/chrome/browser/ui/autofill/autofill_bubble_controller_base.cc
-@@ -121,7 +121,8 @@ void AutofillBubbleControllerBase::Updat
+@@ -95,7 +95,8 @@ void AutofillBubbleControllerBase::Updat
    // when the logic to show the page action become complex.
    page_actions::PageActionController* page_action_controller =
-       tab_features->page_action_controller();
+       page_actions::PageActionController::From(tab_interface);
 -  if (!page_action_controller) {
 +  if (!page_action_controller ||
 +      !page_action_controller->ActionExists(*action_id)) {
@@ -431,7 +410,7 @@
  
 --- a/chrome/browser/ui/lens/lens_overlay_entry_point_controller.cc
 +++ b/chrome/browser/ui/lens/lens_overlay_entry_point_controller.cc
-@@ -377,6 +377,9 @@ void LensOverlayEntryPointController::Up
+@@ -378,6 +378,9 @@ void LensOverlayEntryPointController::Up
  
    const actions::ActionId page_action_id =
        kActionSidePanelShowLensOverlayResults;

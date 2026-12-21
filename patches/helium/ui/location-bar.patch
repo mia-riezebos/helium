@@ -1,6 +1,6 @@
 --- a/chrome/browser/ui/views/location_bar/icon_label_bubble_view.cc
 +++ b/chrome/browser/ui/views/location_bar/icon_label_bubble_view.cc
-@@ -78,9 +78,7 @@ void IconLabelBubbleView::SeparatorView:
+@@ -81,9 +81,7 @@ void IconLabelBubbleView::SeparatorView:
    const SkColor separator_color = SkColorSetA(
        owner_->delegate_->GetIconLabelBubbleSurroundingForegroundColor(),
        owner_->delegate_->GetIconLabelBubbleSeparatorAlpha());
@@ -11,7 +11,7 @@
    canvas->DrawLine(gfx::PointF(x, GetLocalBounds().y()),
                     gfx::PointF(x, GetLocalBounds().bottom()), separator_color);
  }
-@@ -592,7 +590,9 @@ gfx::RoundedCornersF IconLabelBubbleView
+@@ -602,7 +600,9 @@ gfx::RoundedCornersF IconLabelBubbleView
    if (radii_.has_value()) {
      return radii_.value();
    }
@@ -22,7 +22,7 @@
  }
  
  void IconLabelBubbleView::SetCornerRadii(const gfx::RoundedCornersF& radii) {
-@@ -618,8 +618,14 @@ gfx::Size IconLabelBubbleView::GetSizeFo
+@@ -628,8 +628,14 @@ gfx::Size IconLabelBubbleView::GetSizeFo
  
    const int min_width =
        shrinking ? image_size.width() : grow_animation_starting_width_;
@@ -38,25 +38,19 @@
  
    return gfx::Size(GetWidthBetween(min_width, max_width), image_size.height());
  }
-@@ -804,12 +810,12 @@ SkPath IconLabelBubbleView::GetHighlight
+@@ -813,8 +819,10 @@ SkPath IconLabelBubbleView::GetHighlight
+   }
    highlight_bounds = GetMirroredRect(highlight_bounds);
  
-   const SkRect rect = RectToSkRect(highlight_bounds);
--  gfx::RoundedCornersF radii = GetCornerRadii();
--  const SkVector sk_radii[4] = {{radii.upper_left(), radii.upper_left()},
--                                {radii.upper_right(), radii.upper_right()},
--                                {radii.lower_right(), radii.lower_right()},
--                                {radii.lower_left(), radii.lower_left()}};
--
+-  return SkPath::RRect(
+-      RoundedRectToSkRRect(highlight_bounds, GetCornerRadii()));
 +  const float layout_radius = static_cast<float>(
 +      GetLayoutConstant(LayoutConstant::kLocationBarChildCornerRadius));
-+  const SkVector sk_radii[4] = {{layout_radius, layout_radius},
-+                                  {layout_radius, layout_radius},
-+                                  {layout_radius, layout_radius},
-+                                  {layout_radius, layout_radius}};
-   return SkPath::RRect(SkRRect::MakeRectRadii(rect, sk_radii));
++  return SkPath::RRect(RoundedRectToSkRRect(
++      highlight_bounds, gfx::RoundedCornersF(layout_radius)));
  }
  
+ bool IconLabelBubbleView::PaintedOnSolidBackground() const {
 --- a/chrome/browser/ui/views/location_bar/location_bar_view.cc
 +++ b/chrome/browser/ui/views/location_bar/location_bar_view.cc
 @@ -5,6 +5,7 @@
@@ -67,7 +61,7 @@
  #include <memory>
  #include <ranges>
  #include <string_view>
-@@ -176,8 +177,23 @@ int IncrementalMinimumWidth(const views:
+@@ -181,8 +182,23 @@ int IncrementalMinimumWidth(const views:
    return (view && view->GetVisible()) ? view->GetMinimumSize().width() : 0;
  }
  
@@ -92,8 +86,8 @@
  
  // Capsule dimensions and padding for the elevated page action toolbar.
  constexpr int kPageActionCapsuleEdgePadding = 2;
-@@ -239,7 +255,10 @@ LocationBarView::LocationBarView(Browser
-                  !v->GetOmniboxController()->IsPopupOpen();
+@@ -272,7 +288,10 @@ LocationBarView::LocationBarView(Browser
+                  !full_popup_completed_first_paint;
          }));
      views::FocusRing::Get(this)->SetOutsetFocusRingDisabled(true);
 -    views::InstallPillHighlightPathGenerator(this);
@@ -104,7 +98,7 @@
  
  #if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
      if (features::IsOsLevelGeolocationPermissionSupportEnabled()) {
-@@ -318,9 +337,9 @@ void LocationBarView::Init() {
+@@ -342,9 +361,9 @@ void LocationBarView::Init() {
        CONTEXT_OMNIBOX_PRIMARY, views::style::STYLE_PRIMARY);
  
    const gfx::FontList& omnibox_chip_font_list = typography_provider.GetFont(
@@ -116,7 +110,7 @@
  
    auto location_icon_view =
        std::make_unique<LocationIconView>(omnibox_chip_font_list, this, this);
-@@ -473,7 +492,13 @@ void LocationBarView::Init() {
+@@ -519,7 +538,13 @@ void LocationBarView::Init() {
      page_action_items = page_actions::GetActivePageActionItems(*browser_);
    }
  
@@ -131,7 +125,7 @@
    const page_actions::PageActionViewParams page_action_params{
        .icon_size =
            GetLayoutConstant(LayoutConstant::kLocationBarTrailingIconSize),
-@@ -525,7 +550,7 @@ int LocationBarView::GetBorderRadius() c
+@@ -576,7 +601,7 @@ int LocationBarView::GetBorderRadius() c
  // static
  int LocationBarView::ComputeBorderRadius(gfx::Size size) {
    return ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
@@ -140,46 +134,7 @@
  }
  
  // static
-@@ -771,9 +796,9 @@ void LocationBarView::Layout(PassKey) {
-   // TODO(manukh): Move constants to layout_constants.cc.
-   // The padding between the left edges of the location bar and the LHS icon,
-   // e.g. the page info icon, the google G icon, the selected suggestion icon.
--  int icon_left = 5;
-+  int icon_left = 2;
-   // The padding between the LHS icon and the text.
--  int text_left = 8;
-+  int text_left = 5;
- 
-   // Apply indentation to align the omnibox input icon and the text with those
-   // of the suggestions in the popup. However, there are two exceptions where
-@@ -792,22 +817,22 @@ void LocationBarView::Layout(PassKey) {
-                              !location_icon_view_->ShouldShowLabel() &&
-                              !ShouldShowKeywordBubble();
-   if (should_indent) {
--    icon_left += 7 /*icon_indent*/;
-+    icon_left += 0 /*icon_indent*/;
-     icon_left += omnibox_feature_configs::AdjustOmniboxIndent()
-                      .Get()
-                      .input_icon_indent_offset;
--    text_left += 6 /*text_indent*/;
-+    text_left += 0 /*text_indent*/;
-     text_left += omnibox_feature_configs::AdjustOmniboxIndent()
-                      .Get()
-                      .input_text_indent_offset;
-   } else if (ShouldShowKeywordBubble()) {
-     // Otherwise, if in keyword mode, adjust indentation to align the icon and
-     // the text with the suggestion icons & texts.
--    icon_left += 9; /*icon_indent_keyword_mode*/
-+    icon_left += 0; /*icon_indent_keyword_mode*/
-     icon_left += omnibox_feature_configs::AdjustOmniboxIndent()
-                      .Get()
-                      .input_icon_indent_offset;
--    text_left += -9; /*text_indent_keyword_mode*/
-+    text_left += 0; /*text_indent_keyword_mode*/
-   }
- 
-   LocationBarLayout leading_decorations(LocationBarLayout::Position::kLeftEdge,
-@@ -1368,7 +1393,7 @@ int LocationBarView::GetMinimumTrailingW
+@@ -1504,7 +1529,7 @@ int LocationBarView::GetMinimumTrailingW
  }
  
  gfx::Rect LocationBarView::GetLocalBoundsWithoutEndcaps() const {
@@ -188,7 +143,7 @@
    gfx::Rect bounds_without_endcaps(GetLocalBounds());
    bounds_without_endcaps.Inset(gfx::Insets::VH(0, border_radius));
    return bounds_without_endcaps;
-@@ -1426,9 +1451,8 @@ void LocationBarView::RefreshBackground(
+@@ -1562,9 +1587,8 @@ void LocationBarView::RefreshBackground(
          /*antialias=*/true, /*should_border_scale=*/true));
    }
  
@@ -223,7 +178,7 @@
  BEGIN_METADATA(LocationIconView)
 --- a/chrome/browser/ui/views/location_bar/location_icon_state_helper.cc
 +++ b/chrome/browser/ui/views/location_bar/location_icon_state_helper.cc
-@@ -85,22 +85,13 @@ bool ShouldShowSecurityChipText(const Lo
+@@ -87,22 +87,13 @@ bool ShouldShowSecurityChipText(const Lo
      return false;
    }
  
@@ -231,7 +186,7 @@
 -  if (url.SchemeIs(content::kChromeUIScheme) ||
 -      url.SchemeIs(extensions::kExtensionScheme) ||
 -      url.SchemeIs(url::kFileScheme) ||
--      url.SchemeIs(dom_distiller::kDomDistillerScheme) ||
+-      url.SchemeIs(web_distiller::kWebDistillerScheme) ||
 -      (model->IsContextualTasksPage() &&
 -       contextual_tasks::ShouldShowExpandedSecurityChip())) {
 -    return true;
@@ -250,12 +205,38 @@
    }
 --- a/chrome/browser/ui/layout_constants.cc
 +++ b/chrome/browser/ui/layout_constants.cc
-@@ -83,7 +83,7 @@ int GetLayoutConstant(LayoutConstant con
+@@ -93,17 +93,19 @@ int GetLayoutConstant(LayoutConstant con
+     case LayoutConstant::kLocationBarPageInfoIconDangerousTrailingPadding:
+       return 10;
+     case LayoutConstant::kLocationBarLeadingDecorationEdgePadding:
+-      return 5;
++      // Matches the vertical padding, so that the icon is evenly spaced.
++      return GetLayoutConstant(
++          LayoutConstant::kLocationBarPageInfoIconVerticalPadding);
+     case LayoutConstant::kLocationBarLeadingDecorationInnerPadding:
+-      return 8;
++      return spacious ? 8 : 5;
+     case LayoutConstant::kLocationBarInputIconIndent:
+-      return 7;
++      return 0;
+     case LayoutConstant::kLocationBarInputTextIndent:
+-      return 6;
++      return 0;
+     case LayoutConstant::kLocationBarKeywordInputIconIndent:
+-      return 9;
++      return 0;
+     case LayoutConstant::kLocationBarKeywordInputTextIndent:
+-      return -9;
++      return 0;
+     case LayoutConstant::kLocationBarTrailingDecorationEdgePadding:
+       return touch_ui ? 3 : 2;
+     case LayoutConstant::kLocationBarTrailingDecorationAimEdgePadding:
+@@ -117,7 +119,7 @@ int GetLayoutConstant(LayoutConstant con
        return touch_ui ? 20 : 16;
      // LINT.ThenChange(//chrome/browser/ui/omnibox/omnibox_edit_model.cc:SuperGIconSize)
      case LayoutConstant::kLocationBarIconLabelBubbleSpaceBesideSeparator:
 -      return 8;
-+      return 6;
++      return spacious ? 8 : 6;
      case LayoutConstant::kLocationBarIconLabelBubbleSeparatorWidth:
        return 1;
      case LayoutConstant::kLocationBarLeadingIconSize:

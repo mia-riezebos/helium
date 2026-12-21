@@ -1,31 +1,6 @@
---- /dev/null
-+++ b/components/helium_services/extension_ids.h
-@@ -0,0 +1,22 @@
-+// Copyright 2025 The Helium Authors
-+// You can use, redistribute, and/or modify this source code under
-+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
-+
-+#ifndef COMPONENTS_HELIUM_SERVICES_EXTENSION_IDS_H_
-+#define COMPONENTS_HELIUM_SERVICES_EXTENSION_IDS_H_
-+
-+namespace helium {
-+
-+inline constexpr char kUBlockOriginWebstoreId[] =
-+    "cjpalhdlnbpafiamejdnhcphjbkeiagm";
-+
-+inline constexpr char kUBlockOriginComponentId[] =
-+    "blockjmkbacgjkknlgpkjjiijinjdanf";
-+
-+inline constexpr char kUblockOriginComponentIdHashed[] =
-+    // SHA1(kUBlockOriginComponentId)
-+    "70C2895ED505C532A80761F0928B821B103D0786";
-+
-+}  // namespace helium
-+
-+#endif  /* COMPONENTS_HELIUM_SERVICES_EXTENSION_IDS_H_ */
 --- a/chrome/browser/extensions/component_loader.h
 +++ b/chrome/browser/extensions/component_loader.h
-@@ -244,6 +244,7 @@ class ComponentLoader : public KeyedServ
+@@ -248,6 +248,7 @@ class ComponentLoader : public KeyedServ
                                   const std::string& name_string,
                                   const std::string& description_string);
    void AddWebStoreApp();
@@ -40,10 +15,10 @@
  #include "ui/base/l10n/l10n_util.h"
  #include "ui/base/resource/resource_bundle.h"
 +#include "third_party/ublock/resources/grit/ublock_resources.h"
+ #include "ui/webui/buildflags.h"
  
  #if BUILDFLAG(IS_CHROMEOS)
- #include "ash/constants/ash_extension_constants.h"
-@@ -609,6 +610,21 @@ void ComponentLoader::AddWebStoreApp() {
+@@ -643,6 +644,21 @@ void ComponentLoader::AddWebStoreApp() {
    }
  }
  
@@ -65,7 +40,7 @@
  #if BUILDFLAG(IS_CHROMEOS)
  void ComponentLoader::AddChromeApp() {
    AddWithNameAndDescription(
-@@ -686,6 +702,7 @@ void ComponentLoader::AddDefaultComponen
+@@ -720,6 +736,7 @@ void ComponentLoader::AddDefaultComponen
  
    if (!skip_session_components) {
      AddWebStoreApp();
@@ -84,20 +59,20 @@
  #include "extensions/common/constants.h"
  #include "printing/buildflags/buildflags.h"
 +#include "third_party/ublock/resources/grit/ublock_resources.h"
+ #include "ui/webui/buildflags.h"
  
- #if BUILDFLAG(IS_CHROMEOS)
- #include "ash/constants/ash_extension_constants.h"
-@@ -40,6 +42,7 @@ bool IsComponentExtensionAllowlisted(con
-       extension_misc::kGlicExtensionId,
-       extension_misc::kInAppPaymentsSupportAppId,
+ #if BUILDFLAG(ENABLE_WEBUI_NTP)
+@@ -48,6 +50,7 @@ bool IsComponentExtensionAllowlisted(con
+       extension_misc::kNewTabPageExtensionId,
+ #endif  // BUILDFLAG(ENABLE_WEBUI_NTP)
        extension_misc::kPdfExtensionId,
 +      helium::kUBlockOriginComponentId,
  #if BUILDFLAG(IS_CHROMEOS)
        extension_misc::kAssessmentAssistantExtensionId,
        extension_misc::kAccessibilityCommonExtensionId,
-@@ -100,6 +103,7 @@ bool IsComponentExtensionAllowlisted(int
+@@ -109,6 +112,7 @@ bool IsComponentExtensionAllowlisted(int
+     case IDR_NETWORK_SPEECH_SYNTHESIS_MANIFEST:
      case IDR_NETWORK_SPEECH_SYNTHESIS_MANIFEST_MV3:
-     case IDR_READING_MODE_GDOCS_HELPER_MANIFEST:
      case IDR_WEBSTORE_MANIFEST:
 +    case IDR_UBLOCK_MANIFEST_JSON:
  
@@ -105,7 +80,7 @@
      // Separate ChromeOS list, as it is quite large.
 --- a/ui/base/resource/resource_bundle.cc
 +++ b/ui/base/resource/resource_bundle.cc
-@@ -765,7 +765,7 @@ ResourceBundle::LoadDataResourceBytesFor
+@@ -766,7 +766,7 @@ ResourceBundle::LoadDataResourceBytesFor
  
    std::string_view data = GetRawDataResourceForScale(resource_id, scale_factor);
    if (data.empty())

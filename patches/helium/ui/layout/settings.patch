@@ -1,6 +1,6 @@
 --- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
 +++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
-@@ -220,6 +220,11 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
+@@ -223,6 +223,11 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
    }
    s_allowlist = new PrefsUtil::TypedPrefMap();
  
@@ -14,37 +14,44 @@
        settings_api::PrefType::kBoolean;
 --- a/chrome/app/settings_strings.grdp
 +++ b/chrome/app/settings_strings.grdp
-@@ -271,6 +271,24 @@
+@@ -342,6 +342,30 @@
      <message name="IDS_SETTINGS_ROUNDED_FRAME" desc="Label for the toggle which enables or disables a rounded frame around web contents.">
        Show a rounded frame around web contents
      </message>
-+    <message name="IDS_SETTINGS_BROWSER_LAYOUT" desc="Label for the browser layout dropdown that controls how the browser UI is displayed.">
++    <message name="IDS_SETTINGS_LAYOUT" desc="Title of the settings section which controls how the browser UI is laid out.">
++      Layout
++    </message>
++    <message name="IDS_SETTINGS_BROWSER_LAYOUT" desc="Accessibility label for the browser layout picker that controls how the browser UI is displayed.">
 +      Browser layout
 +    </message>
-+    <message name="IDS_SETTINGS_BROWSER_LAYOUT_CLASSIC" desc="Classic option in the browser layout dropdown.">
++    <message name="IDS_SETTINGS_BROWSER_LAYOUT_CLASSIC" desc="Classic option in the browser layout picker.">
 +      Classic
 +    </message>
-+    <message name="IDS_SETTINGS_BROWSER_LAYOUT_DYNAMIC" desc="Dynamic option in the browser layout dropdown.">
++    <message name="IDS_SETTINGS_BROWSER_LAYOUT_DYNAMIC" desc="Dynamic option in the browser layout picker.">
 +      Dynamic
 +    </message>
-+    <message name="IDS_SETTINGS_BROWSER_LAYOUT_COMPACT" desc="Compact option in the browser layout dropdown.">
++    <message name="IDS_SETTINGS_BROWSER_LAYOUT_COMPACT" desc="Compact option in the browser layout picker.">
 +      Compact
 +    </message>
-+    <message name="IDS_SETTINGS_BROWSER_LAYOUT_VERTICAL" desc="Vertical option in the browser layout dropdown.">
++    <message name="IDS_SETTINGS_BROWSER_LAYOUT_VERTICAL" desc="Vertical option in the browser layout picker.">
 +      Vertical
 +    </message>
 +    <message name="IDS_SETTINGS_TAB_STRIP_RIGHT_ALIGN" desc="Label for the toggle that displays vertical tabs on the right side of the browser window.">
 +      Show vertical tabs on right side
++    </message>
++    <message name="IDS_SETTINGS_HORIZONTAL_TAB_SCROLL_BUTTONS" desc="Label for the toggle that shows scroll buttons in the horizontal tab strip when unpinned tabs overflow it.">
++      Show scroll buttons when tabs don't fit
 +    </message>
      <message name="IDS_SETTINGS_SHOW_HOME_BUTTON" desc="Label for the checkbox which enables or disables showing the home button in the toolbar.">
        Show home button
      </message>
 --- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 +++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
-@@ -598,6 +598,12 @@ void AddAppearanceStrings(content::WebUI
+@@ -600,6 +600,13 @@ void AddAppearanceStrings(content::WebUI
        {"openNewTabNextToActive", IDS_SETTINGS_NEW_TAB_NEXT_TO_ACTIVE_BUTTON},
        {"cycleTabsInMRUOrder", IDS_SETTINGS_CYCLE_TABS_IN_MRU_ORDER},
        {"roundedFrame", IDS_SETTINGS_ROUNDED_FRAME},
++      {"layoutPageTitle", IDS_SETTINGS_LAYOUT},
 +      {"browserLayout", IDS_SETTINGS_BROWSER_LAYOUT},
 +      {"browserLayoutClassic", IDS_SETTINGS_BROWSER_LAYOUT_CLASSIC},
 +      {"browserLayoutDynamic", IDS_SETTINGS_BROWSER_LAYOUT_DYNAMIC},
@@ -54,33 +61,19 @@
        {"shiftRightClickContextMenu",
         IDS_SETTINGS_SHIFT_RIGHT_CLICK_CONTEXT_MENU},
        {"showHomeButton", IDS_SETTINGS_SHOW_HOME_BUTTON},
+@@ -612,7 +619,8 @@ void AddAppearanceStrings(content::WebUI
+       {"showTabSearchButton", IDS_SETTINGS_SHOW_TAB_SEARCH_BUTTON},
+       {"showEverythingMenuButton", IDS_SETTINGS_SHOW_EVERYTHING_MENU_BUTTON},
+       {"tabStripPosition", IDS_SETTINGS_TAB_STRIP_POSITION},
+-      {"tabScrollAutoShowOnOverflow", IDS_TAB_SCROLL_AUTO_SHOW_ON_OVERFLOW},
++      {"tabScrollAutoShowOnOverflow",
++       IDS_SETTINGS_HORIZONTAL_TAB_SCROLL_BUTTONS},
+       {"showVerticalTabsExpandOnHover",
+        IDS_SETTINGS_VERTICAL_TABS_EXPAND_ON_HOVER},
+       {"allowSplitViewDragAndDrop",
 --- a/chrome/browser/resources/settings/appearance_page/appearance_page.ts
 +++ b/chrome/browser/resources/settings/appearance_page/appearance_page.ts
-@@ -81,6 +81,15 @@ export enum SystemTheme {
-   // </if>
- }
- 
-+// This must be kept in sync with the HeliumLayoutType enum in
-+// chrome/browser/ui/helium/helium_layout_state_controller.h.
-+enum BrowserLayout {
-+  CLASSIC = 0,
-+  COMPACT = 1,
-+  VERTICAL = 2,
-+  DYNAMIC = 3,
-+}
-+
- function normalizePageVisibility(
-     visibility: boolean|AppearancePageVisibility|
-     undefined): AppearancePageVisibility {
-@@ -132,6 +141,7 @@ export class SettingsAppearancePageEleme
-       defaultZoom_: {type: Number},
- 
-       defaultFontSizePref_: {type: Object},
-+      browserLayoutPref_: {type: Object},
-       homepageIsNewTabPagePref_: {type: Object},
-       homepagePref_: {type: Object},
-       pinContextualTaskButtonPref_: {type: Object},
-@@ -143,7 +153,6 @@ export class SettingsAppearancePageEleme
+@@ -149,7 +149,6 @@ export class SettingsAppearancePageEleme
        sidePanelIsRightAlignedPref_: {type: Object},
        themeIdPref_: {type: Object},
        themePolicyColorPref_: {type: Object},
@@ -88,69 +81,16 @@
  
        // <if expr="is_linux">
        themeSystemThemePref_: {type: Object},
-@@ -164,7 +173,7 @@ export class SettingsAppearancePageEleme
-       showHoverCardImagesOption_: {type: Boolean},
-       showManagedThemeDialog_: {type: Boolean},
-       glassEffectOptions_: {type: Array},
--      tabStripOptions_: {type: Array},
-+      browserLayoutOptions_: {type: Array},
-       showGlassEffectEnabled_: {type: Boolean},
-       ntpSimplificationBookmarksBarEnabled_: {type: Boolean},
-       bookmarksBarOptions_: {type: Array},
-@@ -188,6 +197,8 @@ export class SettingsAppearancePageEleme
-   protected accessor defaultZoom_: number = 1.0;
- 
-   // Mirrored prefs.
-+  protected accessor browserLayoutPref_: PrefObject<number>|undefined =
-+      undefined;
-   protected accessor defaultFontSizePref_: PrefObject<number>|undefined =
-       undefined;
-   protected accessor homepageIsNewTabPagePref_: PrefObject<boolean>|undefined =
-@@ -210,8 +221,6 @@ export class SettingsAppearancePageEleme
-   protected accessor themeIdPref_: PrefObject<string>|undefined = undefined;
-   protected accessor themePolicyColorPref_: PrefObject<number>|undefined =
+@@ -221,8 +220,6 @@ export class SettingsAppearancePageEleme
+   // </if>
+   private accessor themePolicyColorPref_: PrefObject<number>|undefined =
        undefined;
 -  protected accessor verticalTabsEnabledPref_: PrefObject<boolean>|undefined =
 -      undefined;
  
    // <if expr="is_linux">
-   protected accessor themeSystemThemePref_: PrefObject<number>|undefined =
-@@ -253,9 +262,23 @@ export class SettingsAppearancePageEleme
-     {value: 'true', name: loadTimeData.getString('glassEffectModern')},
-  ];
- 
--  protected accessor tabStripOptions_: DropdownMenuOptionList = [
--    {value: 'true', name: loadTimeData.getString('uiFeatureAlignSide')},
--    {value: 'false', name: loadTimeData.getString('uiFeatureAlignTop')},
-+  protected accessor browserLayoutOptions_: DropdownMenuOptionList = [
-+    {
-+      value: BrowserLayout.CLASSIC,
-+      name: loadTimeData.getString('browserLayoutClassic'),
-+    },
-+    {
-+      value: BrowserLayout.DYNAMIC,
-+      name: loadTimeData.getString('browserLayoutDynamic'),
-+    },
-+    {
-+      value: BrowserLayout.COMPACT,
-+      name: loadTimeData.getString('browserLayoutCompact'),
-+    },
-+    {
-+      value: BrowserLayout.VERTICAL,
-+      name: loadTimeData.getString('browserLayoutVertical'),
-+    },
-   ];
- 
-   // The values in this array must match the BookmarkBarVisibilityState enum
-@@ -328,6 +351,7 @@ export class SettingsAppearancePageEleme
- 
-     this.mirrorPrefs({
-       'autogenerated.theme.policy.color': 'themePolicyColorPref_',
-+      'helium.browser.layout': 'browserLayoutPref_',
-       'browser.pin_contextual_task_button': 'pinContextualTaskButtonPref_',
-       'browser.pin_split_tab_button': 'pinSplitTabButtonPref_',
-       'browser.show_forward_button': 'showForwardButtonPref_',
-@@ -341,7 +365,6 @@ export class SettingsAppearancePageEleme
+   private accessor themeSystemThemePref_: PrefObject<number>|undefined =
+@@ -352,7 +349,6 @@ export class SettingsAppearancePageEleme
        'side_panel.alignment_overrides': 'sidePanelAlignmentOverridesPref_',
        'side_panel.is_right_aligned': 'sidePanelIsRightAlignedPref_',
        'toolbar.pinned_actions': 'pinnedActionsPref_',
@@ -158,53 +98,26 @@
        'webkit.webprefs.default_font_size': 'defaultFontSizePref_',
      });
  
-@@ -687,12 +710,12 @@ export class SettingsAppearancePageEleme
+@@ -710,14 +706,6 @@ export class SettingsAppearancePageEleme
+     this.appearanceBrowserProxy_.recordHoverCardMemoryUsageEnabledChanged(enabled);
    }
  
-   protected showVerticalTabsExpandOnHoverSetting_(): boolean {
+-  protected showVerticalTabsExpandOnHoverSetting_(): boolean {
 -    if (this.verticalTabsEnabledPref_ === undefined) {
 -      return false;
 -    }
 -
-     return this.showVerticalTabsExpandOnHoverEnabled_ &&
--        this.verticalTabsEnabledPref_.value;
-+        this.browserLayoutPref_?.value === BrowserLayout.VERTICAL;
-+  }
-+
-+  protected showVerticalSettings_(): boolean {
-+    return this.browserLayoutPref_?.value === BrowserLayout.VERTICAL;
-   }
+-    return this.verticalTabsEnabledPref_.value;
+-  }
+-
  
- 
+   protected onManagedDialogClose_() {
+     this.showManagedThemeDialog_ = false;
 --- a/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
 +++ b/chrome/browser/resources/settings/appearance_page/appearance_page.html.ts
-@@ -63,6 +63,23 @@ export function getHtml(this: SettingsAp
-         </cr-button>
-       ` : ''}
-     </div>
-+    <div class="cr-row">
-+      <div class="flex cr-padded-text" aria-hidden="true">
-+        $i18n{browserLayout}
-+      </div>
-+      <settings-dropdown-menu id="browserLayout"
-+          label="$i18n{browserLayout}"
-+          pref-key="helium.browser.layout"
-+          .menuOptions="${this.browserLayoutOptions_}">
-+      </settings-dropdown-menu>
-+    </div>
-+    <div class="list-frame indented-toggles">
-+      <settings-toggle-button class="hr"
-+          ?hidden="${!this.showVerticalSettings_()}"
-+          pref-key="helium.browser.vertical_right_aligned"
-+          label="$i18n{tabStripRightAlign}">
-+      </settings-toggle-button>
-+    </div>
-     <div class="hr" ?hidden="${!this.showHr_(
-         this.pageVisibility_.setTheme, this.pageVisibility_.homeButton)}">
-     </div>
-@@ -142,61 +159,6 @@ export function getHtml(this: SettingsAp
-       ` : ''}
-     </if>
+@@ -141,60 +141,6 @@ export function getHtml(this: SettingsAp
+     ` : ''}
+ </if>
  
 -
 -    <div class="cr-row">
@@ -212,27 +125,17 @@
 -        $i18n{tabStripPosition}
 -      </div>
 -      <settings-dropdown-menu id="tabStripPosition"
--          label="$i18n{tabStripPosition}"
--          pref-key="vertical_tabs.enabled"
--          .menuOptions="${this.tabStripOptions_}"
--          @settings-control-change="${this.onTabStripPositionSettingsControlChange_}">
+-          label="$i18n{tabStripPosition}" pref-key="vertical_tabs.enabled"
+-          .menuOptions="${this.tabStripOptions_}" @settings-control-change="${
+-              this.onTabStripPositionSettingsControlChange_}">
 -      </settings-dropdown-menu>
 -    </div>
 -    <div class="list-frame indented-toggles"
 -        ?hidden="${!this.verticalTabsEnabledPref_?.value}">
 -      ${this.showVerticalTabsExpandOnHoverSetting_() ? html`
--        <settings-toggle-button
--            id="showVerticalTabsExpandOnHover"
+-        <settings-toggle-button id="showVerticalTabsExpandOnHover"
 -            pref-key="vertical_tabs.expand_on_hover"
 -            label="$i18n{showVerticalTabsExpandOnHover}">
--        </settings-toggle-button>
--      ` : ''}
--
--      ${this.showOrganizerPanelEnabled_ ? html`
--        <settings-toggle-button id="showOrganizerPanelButton"
--          pref-key="organizer_panel.pinned_to_tabstrip"
--          label="$i18n{showOrganizerPanelButton}"
--          @change="${this.onShowOrganizerPanelButtonChange_}">
 -        </settings-toggle-button>
 -      ` : ''}
 -
@@ -255,12 +158,62 @@
 -      </div>
 -    ` : ''}
 -
--    <settings-toggle-button id="showTabSearchButton" class="hr"
--        pref-key="tab_search.pinned_to_tabstrip"
--        label="$i18n{showTabSearchButton}"
--        @change="${this.onShowTabSearchButtonChange_}">
--    </settings-toggle-button>
+-    ${this.showOrganizerPanelEnabled_ ? html`
+-      <settings-toggle-button id="showOrganizerPanelButton"
+-          pref-key="tab_search.pinned_to_tabstrip"
+-          label="$i18n{showTabSearchButton}"
+-          @change="${this.onShowOrganizerPanelButtonChange_}">
+-      </settings-toggle-button>
+-    ` : html`
+-      <settings-toggle-button id="showTabSearchButton" class="hr"
+-          pref-key="tab_search.pinned_to_tabstrip"
+-          label="$i18n{showTabSearchButton}"
+-          @change="${this.onShowTabSearchButtonChange_}">
+-      </settings-toggle-button>
+-    `}
+-
 -
      <settings-toggle-button class="hr" id="showSavedTabGroups"
          pref-key="bookmark_bar.show_tab_groups"
          label="$i18n{showTabGroupsInBookmarksBar}"
+--- a/chrome/browser/resources/settings/BUILD.gn
++++ b/chrome/browser/resources/settings/BUILD.gn
+@@ -138,6 +138,8 @@ build_webui("build") {
+     "appearance_page/appearance_browser_proxy.ts",
+     "appearance_page/appearance_fonts_page.html.ts",
+     "appearance_page/appearance_fonts_page.ts",
++    "appearance_page/appearance_layout_page.html.ts",
++    "appearance_page/appearance_layout_page.ts",
+     "appearance_page/appearance_page.html.ts",
+     "appearance_page/appearance_page.ts",
+     "appearance_page/appearance_page_index.html.ts",
+@@ -607,6 +609,7 @@ build_webui("build") {
+     "a11y_page/live_translate.css",
+     "about_page/about_page.css",
+     "appearance_page/appearance_fonts_page.css",
++    "appearance_page/appearance_layout_page.css",
+     "appearance_page/appearance_page.css",
+     "appearance_page/appearance_page_index.css",
+     "appearance_page/home_url_input.css",
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page_index.html.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page_index.html.ts
+@@ -10,6 +10,9 @@ export function getHtml(this: SettingsAp
+   return html`<!--_html_template_start_-->
+ <cr-view-manager id="viewManager" class="cr-centered-card-container"
+     ?show-all="${this.shouldShowAll}">
++  <settings-appearance-layout-page slot="view" id="layout">
++  </settings-appearance-layout-page>
++
+   <settings-appearance-page slot="view" id="appearance">
+   </settings-appearance-page>
+ 
+--- a/chrome/browser/resources/settings/appearance_page/appearance_page_index.ts
++++ b/chrome/browser/resources/settings/appearance_page/appearance_page_index.ts
+@@ -4,6 +4,7 @@
+ 
+ import 'chrome://resources/cr_elements/cr_view_manager/cr_view_manager.js';
+ import './appearance_behavior_page.js';
++import './appearance_layout_page.js';
+ import './appearance_page.js';
+ 
+ import type {CrViewManagerElement} from 'chrome://resources/cr_elements/cr_view_manager/cr_view_manager.js';

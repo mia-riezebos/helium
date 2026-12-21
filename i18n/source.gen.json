@@ -432,6 +432,12 @@
     "message": "Switch to Classic layout"
   },
   {
+    "name": "IDS_SHORTCUT_COMMAND_SWITCH_TO_DYNAMIC_LAYOUT",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Command name shown on the Settings shortcuts page for switching to the Dynamic browser layout.",
+    "message": "Switch to Dynamic layout"
+  },
+  {
     "name": "IDS_SHORTCUT_COMMAND_SWITCH_TO_COMPACT_LAYOUT",
     "source": "chrome/app/generated_resources.grd",
     "context": "Command name shown on the Settings shortcuts page for switching to the Compact browser layout.",
@@ -472,6 +478,12 @@
     "source": "chrome/app/generated_resources.grd",
     "context": "Command name shown on the Settings shortcuts page for closing the current tab group.",
     "message": "Close tab group"
+  },
+  {
+    "name": "IDS_SHORTCUT_COMMAND_CLOSE_WINDOW",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Command name shown on the Settings shortcuts page for closing the current window.",
+    "message": "Close window"
   },
   {
     "name": "IDS_SHORTCUT_COMMAND_FOCUS_BOOKMARKS",
@@ -550,6 +562,12 @@
     "source": "chrome/app/generated_resources.grd",
     "context": "Command name shown on the Settings shortcuts page for pinning or unpinning the top toolbar in zen mode.",
     "message": "Pin top toolbar"
+  },
+  {
+    "name": "IDS_SHORTCUT_COMMAND_TOGGLE_ZEN_MODE",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Command name shown on the Settings shortcuts page for turning frameless mode on or off.",
+    "message": "Toggle frameless mode"
   },
   {
     "name": "IDS_SHORTCUT_COMMAND_TOGGLE_DEV_TOOLS",
@@ -660,6 +678,90 @@
     "message": "Force context menu with Shift+Right Click"
   },
   {
+    "name": "IDS_TAB_CXMENU_RETURN_TO_PINNED_URL",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "The label of the Tab context menu item that navigates a pinned tab back to the URL it was pinned at.",
+    "message": "Return to pinned URL"
+  },
+  {
+    "name": "IDS_TAB_CXMENU_USE_CURRENT_URL_AS_PINNED_URL",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "The label of the Tab context menu item that makes the current URL of a pinned tab the URL it returns to.",
+    "message": "Use current URL as pinned URL"
+  },
+  {
+    "name": "IDS_TAB_CXMENU_RETURN_TO_PINNED_URL",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "In Title Case: The label of the Tab context menu item that navigates a pinned tab back to the URL it was pinned at.",
+    "message": "Return to Pinned URL"
+  },
+  {
+    "name": "IDS_TAB_CXMENU_USE_CURRENT_URL_AS_PINNED_URL",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "In Title Case: The label of the Tab context menu item that makes the current URL of a pinned tab the URL it returns to.",
+    "message": "Use Current URL as Pinned URL"
+  },
+  {
+    "name": "IDS_SETTINGS_KEEP_PINS",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Label for the toggle which makes all windows and sessions keep the same pinned tabs.",
+    "message": "Keep pinned tabs across windows and sessions"
+  },
+  {
+    "name": "IDS_SETTINGS_KEEP_PINS_DESCRIPTION",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Description for the toggle which makes all windows and sessions keep the same pinned tabs.",
+    "message": "Pinned tabs show up in every window and stay pinned when closed. When disabled, each window keeps its own pinned tabs."
+  },
+  {
+    "name": "IDS_SETTINGS_HELIUM_SERVICES_CONNECTIVITY_CHECK",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Toggle for detecting captive portals, such as Wi-Fi sign-in pages",
+    "message": "Detect network sign-in pages"
+  },
+  {
+    "name": "IDS_SETTINGS_HELIUM_SERVICES_CONNECTIVITY_CHECK_DESCRIPTION",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Description of the toggle for detecting captive portals, such as Wi-Fi sign-in pages",
+    "message": "When a secure website fails to load, Helium will check whether the network wants you to sign in first, like on hotel or airport Wi-Fi, and can open its sign-in page for you. The check is an empty request that doesn't include any of your data. When disabled, Helium won't run this check."
+  },
+  {
+    "name": "IDS_SETTINGS_SUGGEST_PREF_DESC_HELIUM",
+    "source": "chrome/app/settings_chromium_strings.grdp",
+    "context": "The description of the checkbox to enable/disable sending omnibox input to the user's default search engine to get additional suggestions.",
+    "message": "When you type in the address bar, Helium sends what you type to your default search engine to get suggestions. This is off in Incognito."
+  },
+  {
+    "name": "IDS_SETTINGS_ADDRESS_BAR",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Title of the settings page section which holds the address bar suggestion options.",
+    "message": "Address bar"
+  },
+  {
+    "name": "IDS_SETTINGS_LOCAL_SUGGESTIONS",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Title of the subsection holding the options for suggestions that are generated locally.",
+    "message": "Local suggestions"
+  },
+  {
+    "name": "IDS_SETTINGS_LOCAL_SUGGESTIONS_SHOW_HISTORY",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Label for the option to include browsing history in the locally generated address bar suggestions.",
+    "message": "Show browsing history"
+  },
+  {
+    "name": "IDS_SETTINGS_LOCAL_SUGGESTIONS_SHOW_BOOKMARKS",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Label for the option to include bookmarks in the locally generated address bar suggestions.",
+    "message": "Show bookmarks"
+  },
+  {
+    "name": "IDS_SETTINGS_SUGGEST_PREF_HELIUM",
+    "source": "chrome/app/shared_settings_strings.grdp",
+    "context": "The label of the checkbox to enable/disable sending omnibox input to the user's default search engine to get additional suggestions.",
+    "message": "Suggestions from the search engine"
+  },
+  {
     "name": "IDS_SETTINGS_PERMISSIONS_DESCRIPTION_NORMAL",
     "source": "chrome/app/settings_strings.grdp",
     "context": "Description of the controls available on the permissions and site content settings page",
@@ -670,18 +772,6 @@
     "source": "chrome/app/settings_strings.grdp",
     "context": "Description of the section on the Cookies settings page that lets users manage which sites are allowed to use third-party cookies. Explains how to use a wildcard to create an exception for an entire domain.",
     "message": "Affects the sites listed here. Inserting “[*.]” before a domain name creates an exception for the entire domain. For example, adding “[*.]example.com” means that third-party cookies can also be active for second.example.com, because it’s part of example.com."
-  },
-  {
-    "name": "IDS_SETTINGS_SUGGEST_PREF_DESC_HELIUM",
-    "source": "chrome/app/settings_chromium_strings.grdp",
-    "context": "The description of the checkbox to enable/disable sending omnibox input to the user's default search engine to get additional suggestions.",
-    "message": "When you type in the address bar, Helium sends what you type to your default search engine to get suggestions. This is off in Incognito."
-  },
-  {
-    "name": "IDS_SETTINGS_SUGGEST_PREF_HELIUM",
-    "source": "chrome/app/shared_settings_strings.grdp",
-    "context": "The label of the checkbox to enable/disable sending omnibox input to the user's default search engine to get additional suggestions.",
-    "message": "Suggestions from the search engine"
   },
   {
     "name": "IDS_SETTINGS_AUTO_PIN_NEW_TAB_GROUPS_HELIUM",
@@ -809,6 +899,24 @@
     "source": "chrome/app/settings_strings.grdp",
     "context": "macOS-only link on the browser shortcuts Settings page that opens the system keyboard shortcuts settings.",
     "message": "System Settings &gt; Keyboard &gt; Keyboard Shortcuts &gt; App Shortcuts"
+  },
+  {
+    "name": "IDS_SETTINGS_CLEAR_BROWSING_DATA_NOW_TAB",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Label of the tab in the delete browsing data dialog that lets the user delete browsing data right away.",
+    "message": "Delete now"
+  },
+  {
+    "name": "IDS_SETTINGS_CLEAR_BROWSING_DATA_ON_EXIT_TAB",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Label of the tab in the delete browsing data dialog that lets the user choose which browsing data is deleted when they close the last window of the profile.",
+    "message": "Delete on exit"
+  },
+  {
+    "name": "IDS_SETTINGS_CLEAR_BROWSING_DATA_ON_EXIT_DESCRIPTION",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Description shown above the list of data types in the 'Delete on exit' tab of the delete browsing data dialog.",
+    "message": "Selected data is deleted when you close the last window of this profile."
   },
   {
     "name": "IDS_SETTINGS_HELIUM_CRASH_REPORTING_TITLE",
@@ -955,6 +1063,282 @@
     "message": "Warn about insecure public sites"
   },
   {
+    "name": "IDS_SETTINGS_HELIUM_SERVICES_WEB_PUSH",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Toggle for receiving web push notifications",
+    "message": "Allow receiving push notifications"
+  },
+  {
+    "name": "IDS_SETTINGS_HELIUM_SERVICES_WEB_PUSH_DESCRIPTION",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Description of the toggle for receiving web push notifications",
+    "message": "Websites you allow to send notifications can deliver them through a push server, even when they aren't open. Helium only connects to the push server while at least one website is subscribed. Push messages are end-to-end encrypted. When disabled, websites can't subscribe to push notifications."
+  },
+  {
+    "name": "IDS_SETTINGS_HELIUM_SERVICES_PUSH_SERVER_HELIUM",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Radio button for using the default Helium push server",
+    "message": "Helium push server"
+  },
+  {
+    "name": "IDS_SETTINGS_HELIUM_SERVICES_PUSH_SERVER_CUSTOM",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Radio button for using a custom push server",
+    "message": "Other"
+  },
+  {
+    "name": "IDS_SETTINGS_HELIUM_SERVICES_PUSH_SERVER_ARIA_LABEL",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "ARIA label of the text input for a custom push server",
+    "message": "Custom push server URL"
+  },
+  {
+    "name": "IDS_SETTINGS_HELIUM_SERVICES_PUSH_SERVER_INVALID",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Validation error shown when the custom push server URL is invalid.",
+    "message": "Invalid push server URL"
+  },
+  {
+    "name": "IDS_SETTINGS_UI_DENSITY",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Label for the dropdown that controls the density of the browser UI, such as the size of tabs, toolbar buttons and the address bar.",
+    "message": "Interface density"
+  },
+  {
+    "name": "IDS_SETTINGS_UI_DENSITY_DEFAULT",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Default option in the interface density dropdown, which uses the default compact sizes.",
+    "message": "Default"
+  },
+  {
+    "name": "IDS_SETTINGS_UI_DENSITY_SPACIOUS",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Spacious option in the interface density dropdown, which makes tabs, toolbar buttons and the address bar larger.",
+    "message": "Spacious"
+  },
+  {
+    "name": "IDS_SETTINGS_HELIUM_PROTECTED_CONTENT",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Name of the protected content site settings page",
+    "message": "Protected content"
+  },
+  {
+    "name": "IDS_SETTINGS_HELIUM_PROTECTED_CONTENT_TOGGLE",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Toggle that turns protected content playback on or off for all sites",
+    "message": "Allow sites to play protected content"
+  },
+  {
+    "name": "IDS_SETTINGS_HELIUM_PROTECTED_CONTENT_TOGGLE_DESCRIPTION",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Description of the toggle that turns protected content playback on or off. The setting is shared by all browser profiles, and turning it off removes the downloaded Widevine component.",
+    "message": "This applies to all profiles. If Widevine DRM is installed, turning this off deletes it. You'll be asked before it's downloaded again."
+  },
+  {
+    "name": "IDS_SETTINGS_HELIUM_DRM_DESCRIPTION",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Description of the Widevine DRM site permission section on the protected content settings page. Widevine is a product name.",
+    "message": "Some streaming sites need Widevine to play protected video and audio. Helium downloads it the first time you allow a site to use it."
+  },
+  {
+    "name": "IDS_SETTINGS_HELIUM_DRM_ASK",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Label for the ask-before-use option of the Widevine DRM site permission.",
+    "message": "Sites can ask to use Widevine"
+  },
+  {
+    "name": "IDS_SETTINGS_HELIUM_DRM_OFF",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Label for the disabled option of the Widevine DRM site permission.",
+    "message": "Don't allow sites to use Widevine"
+  },
+  {
+    "name": "IDS_SETTINGS_HELIUM_DRM_ALLOWED",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Heading of the list of sites that are allowed to use Widevine DRM.",
+    "message": "Allowed to use Widevine"
+  },
+  {
+    "name": "IDS_SETTINGS_HELIUM_DRM_BLOCKED",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Heading of the list of sites that are not allowed to use Widevine DRM.",
+    "message": "Not allowed to use Widevine"
+  },
+  {
+    "name": "IDS_SITE_SETTINGS_TYPE_HELIUM_DRM",
+    "source": "components/site_settings_strings.grdp",
+    "context": "The label used for the Widevine DRM site settings controls, also used mid-sentence. Widevine is a product name.",
+    "message": "Widevine DRM"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Title of the settings section for containers, which keep the cookies and site data of tabs separate.",
+    "message": "Containers"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_DESCRIPTION",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Explains containers under the toggle that turns them on.",
+    "message": "Containers keep cookies and site data separate, so you can sign in to multiple accounts on the same site at once. Right-click a link to open it in a container."
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_ENABLE",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Label of the toggle that turns on containers and their controls in menus.",
+    "message": "Enable containers"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_NEW_TAB_TARGET",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Label of the setting that chooses the container new tabs open in.",
+    "message": "Default container for new tabs"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_NO_CONTAINER",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Option for opening new tabs outside of containers.",
+    "message": "No container"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_NEW_TEMPORARY",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Option for opening each new tab in a new temporary container.",
+    "message": "New temporary container"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_NEW_TEMPORARY_DESCRIPTION",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Shown when the default for new tabs is a new temporary container.",
+    "message": "Each new tab opens in its own temporary container."
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_ADD",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Button that adds a container.",
+    "message": "Add container"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_ADD_TITLE",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Title of the dialog that adds a container.",
+    "message": "Add container"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_EDIT_TITLE",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Title of the dialog that edits a container.",
+    "message": "Edit container"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_EDIT_LABEL",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Accessible label of the button that edits a container.",
+    "message": "Edit <ph name=\"CONTAINER\">$1<ex>Work</ex></ph>"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_REMOVE_LABEL",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Accessible label of the button that removes a container.",
+    "message": "Remove <ph name=\"CONTAINER\">$1<ex>Work</ex></ph>"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_NAME",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Label of the name field of a container.",
+    "message": "Name"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_COLOR",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Label of the color choices of a container.",
+    "message": "Color"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_ICON",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Label of the icon choices of a container.",
+    "message": "Icon"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_ICON_PERSONAL",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Accessible name of one of the icons a container can have.",
+    "message": "Personal"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_ICON_WORK",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Accessible name of one of the icons a container can have.",
+    "message": "Work"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_ICON_SHOPPING",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Accessible name of one of the icons a container can have.",
+    "message": "Shopping"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_ICON_SOCIAL",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Accessible name of one of the icons a container can have.",
+    "message": "Social"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_ICON_EVENTS",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Accessible name of one of the icons a container can have.",
+    "message": "Events"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_ICON_BANKING",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Accessible name of one of the icons a container can have.",
+    "message": "Banking"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_ICON_STAR",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Accessible name of one of the icons a container can have.",
+    "message": "Star"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_ICON_TRAVEL",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Accessible name of one of the icons a container can have.",
+    "message": "Travel"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_ICON_SCHOOL",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Accessible name of one of the icons a container can have.",
+    "message": "School"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_ICON_PRIVATE",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Accessible name of one of the icons a container can have.",
+    "message": "Private"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_ICON_MESSAGING",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Accessible name of one of the icons a container can have.",
+    "message": "Messaging"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_REMOVE_TITLE",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Title of the dialog that confirms removing a container.",
+    "message": "Remove “<ph name=\"CONTAINER\">$1<ex>Work</ex></ph>”?"
+  },
+  {
+    "name": "IDS_SETTINGS_CONTAINERS_REMOVE_DESCRIPTION",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Explains what happens when a container is removed.",
+    "message": "Removing this container won’t close its tabs. Helium will delete its cookies and site data on startup once none of its tabs are open or listed under Recently closed."
+  },
+  {
     "name": "IDS_SETTINGS_HIBERNATED_APPEARANCE_LABEL",
     "source": "chrome/app/settings_strings.grdp",
     "context": "Label for a performance setting that controls whether hibernated tabs are visually differentiated.",
@@ -977,6 +1361,84 @@
     "source": "chrome/app/settings_strings.grdp",
     "context": "Label for the toggle which enables or disables a rounded frame around web contents.",
     "message": "Show a rounded frame around web contents"
+  },
+  {
+    "name": "IDS_SETTINGS_LANGUAGES_OFFER_TO_ENABLE_TRANSLATE",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "The label of the check-box that enables the prompt to translate a page.",
+    "message": "Offer to translate pages"
+  },
+  {
+    "name": "IDS_SETTINGS_LANGUAGES_OFFER_TO_ENABLE_TRANSLATE_SUBLABEL",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "The sublabel of the check-box that enables the prompt to translate a page.",
+    "message": "When on, Helium will offer to translate sites into your preferred language. It can also automatically translate sites."
+  },
+  {
+    "name": "IDS_SETTINGS_LANGUAGES_OFFER_TO_ENABLE_TRANSLATE_SUBLABEL_WITH_PDF",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "The sublabel of the check-box that enables the prompt to translate a page or PDF.",
+    "message": "When on, Helium will offer to translate sites and PDFs into your preferred language. It can also automatically translate sites."
+  },
+  {
+    "name": "IDS_SETTINGS_TRANSLATE_PAGE_TITLE",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Name of the settings page which displays translate preferences.",
+    "message": "Translate"
+  },
+  {
+    "name": "IDS_TRANSLATE_SETUP_DOWNLOAD_TITLE",
+    "source": "components/translate_strings.grdp",
+    "context": "Title of the dialog that asks whether to download what is needed to translate pages on the device.",
+    "message": "Download translation models?"
+  },
+  {
+    "name": "IDS_TRANSLATE_SETUP_DOWNLOAD_MESSAGE",
+    "source": "components/translate_strings.grdp",
+    "context": "Text of the dialog that asks whether to download what is needed to translate pages on the device.",
+    "message": "To translate <ph name=\"SOURCE_LANGUAGE\">$1<ex>German</ex></ph> to <ph name=\"TARGET_LANGUAGE\">$2<ex>English</ex></ph> on your device, <ph name=\"DOWNLOAD_SIZE\">$3<ex>25 MB</ex></ph> of translation models need to be downloaded first. They stay on your device after."
+  },
+  {
+    "name": "IDS_TRANSLATE_SETUP_DOWNLOAD_ACCEPT",
+    "source": "components/translate_strings.grdp",
+    "context": "Button in the dialog that asks whether to download what is needed to translate pages on the device, which starts the download.",
+    "message": "Download"
+  },
+  {
+    "name": "IDS_TRANSLATE_SETUP_DOWNLOAD_IN_PROGRESS",
+    "source": "components/translate_strings.grdp",
+    "context": "Label of the disabled download button while what is needed to translate pages on the device is being downloaded.",
+    "message": "Downloading…"
+  },
+  {
+    "name": "IDS_TRANSLATE_SETUP_DOWNLOAD_PROGRESS",
+    "source": "components/translate_strings.grdp",
+    "context": "How much of what is needed to translate pages on the device has been downloaded.",
+    "message": "<ph name=\"DOWNLOADED\">$1<ex>12.4</ex></ph> of <ph name=\"TOTAL\">$2<ex>25.0 MB</ex></ph>"
+  },
+  {
+    "name": "IDS_TRANSLATE_SETUP_SYSTEM_TITLE",
+    "source": "components/translate_strings.grdp",
+    "context": "Title of the dialog that asks the user to install the languages that the operating system needs to translate pages on the device.",
+    "message": "Install translation languages?"
+  },
+  {
+    "name": "IDS_TRANSLATE_SETUP_SYSTEM_MESSAGE",
+    "source": "components/translate_strings.grdp",
+    "context": "Text of the dialog that asks the user to install the languages that the operating system needs to translate pages on the device.",
+    "message": "To translate <ph name=\"SOURCE_LANGUAGE\">$1<ex>German</ex></ph> to <ph name=\"TARGET_LANGUAGE\">$2<ex>English</ex></ph> on your device, both languages need to be installed in your system settings first. The page is translated once they are."
+  },
+  {
+    "name": "IDS_TRANSLATE_SETUP_SYSTEM_ACCEPT",
+    "source": "components/translate_strings.grdp",
+    "context": "Button in the dialog that asks the user to install translation languages, which opens the system settings where they are installed.",
+    "message": "Open Settings"
+  },
+  {
+    "name": "IDS_TRANSLATE_SETUP_SYSTEM_IN_PROGRESS",
+    "source": "components/translate_strings.grdp",
+    "context": "Label of the disabled button while waiting for the user to install translation languages in the system settings.",
+    "message": "Waiting for languages…"
   },
   {
     "name": "IDS_DOWNLOAD_BUBBLE_INTERRUPTED_SUBPAGE_SUMMARY_HELIUM_SERVICES_DISABLED",
@@ -1057,33 +1519,39 @@
     "message": "Create an issue with details"
   },
   {
+    "name": "IDS_SETTINGS_LAYOUT",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Title of the settings section which controls how the browser UI is laid out.",
+    "message": "Layout"
+  },
+  {
     "name": "IDS_SETTINGS_BROWSER_LAYOUT",
     "source": "chrome/app/settings_strings.grdp",
-    "context": "Label for the browser layout dropdown that controls how the browser UI is displayed.",
+    "context": "Accessibility label for the browser layout picker that controls how the browser UI is displayed.",
     "message": "Browser layout"
   },
   {
     "name": "IDS_SETTINGS_BROWSER_LAYOUT_CLASSIC",
     "source": "chrome/app/settings_strings.grdp",
-    "context": "Classic option in the browser layout dropdown.",
+    "context": "Classic option in the browser layout picker.",
     "message": "Classic"
   },
   {
     "name": "IDS_SETTINGS_BROWSER_LAYOUT_DYNAMIC",
     "source": "chrome/app/settings_strings.grdp",
-    "context": "Dynamic option in the browser layout dropdown.",
+    "context": "Dynamic option in the browser layout picker.",
     "message": "Dynamic"
   },
   {
     "name": "IDS_SETTINGS_BROWSER_LAYOUT_COMPACT",
     "source": "chrome/app/settings_strings.grdp",
-    "context": "Compact option in the browser layout dropdown.",
+    "context": "Compact option in the browser layout picker.",
     "message": "Compact"
   },
   {
     "name": "IDS_SETTINGS_BROWSER_LAYOUT_VERTICAL",
     "source": "chrome/app/settings_strings.grdp",
-    "context": "Vertical option in the browser layout dropdown.",
+    "context": "Vertical option in the browser layout picker.",
     "message": "Vertical"
   },
   {
@@ -1091,6 +1559,12 @@
     "source": "chrome/app/settings_strings.grdp",
     "context": "Label for the toggle that displays vertical tabs on the right side of the browser window.",
     "message": "Show vertical tabs on right side"
+  },
+  {
+    "name": "IDS_SETTINGS_HORIZONTAL_TAB_SCROLL_BUTTONS",
+    "source": "chrome/app/settings_strings.grdp",
+    "context": "Label for the toggle that shows scroll buttons in the horizontal tab strip when unpinned tabs overflow it.",
+    "message": "Show scroll buttons when tabs don't fit"
   },
   {
     "name": "IDS_BROWSER_LAYOUT_MENU",
@@ -1285,6 +1759,72 @@
     "message": "Manage fingerprinting protection"
   },
   {
+    "name": "IDS_PAGE_INFO_STATE_TEXT_HELIUM_DRM_ASK",
+    "source": "components/page_info_strings.grdp",
+    "context": "The Page Info label shown if the Widevine DRM permission is in the ask state and the site can prompt the user to play protected content.",
+    "message": "Can ask to play protected content"
+  },
+  {
+    "name": "IDS_HELIUM_DRM_INSTALL_FRAGMENT",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "First DRM permission request following the site name",
+    "message": "Install Widevine to play protected content"
+  },
+  {
+    "name": "IDS_HELIUM_DRM_PLAYBACK_FRAGMENT",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Site DRM permission request following the site name",
+    "message": "Use Widevine to play protected content"
+  },
+  {
+    "name": "IDS_HELIUM_DRM_INSTALL_EXPLANATION",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Privacy explanation for first-time DRM installation",
+    "message": "Widevine is closed-source DRM software from Google. Some sites need it to play protected content. If you allow this, Helium will install it now and ask again before another site uses it. Sites that use Widevine will be able to see which protected formats your device supports, which could help them fingerprint and track you.\n\nBy installing Widevine, you agree to Google's terms of use. Helium is unable to inspect or verify the contents of the Widevine component, and is not responsible for any loss or damage from your use of it."
+  },
+  {
+    "name": "IDS_HELIUM_DRM_PLAYBACK_EXPLANATION",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Privacy explanation for DRM playback",
+    "message": "This site will be able to see which protected formats your device supports, which could help it fingerprint and track you. Allow only if you trust this site."
+  },
+  {
+    "name": "IDS_HELIUM_DRM_BLOCK_BY_DEFAULT",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Checkbox in the Widevine install and playback prompts, next to the Allow and Block buttons. When checked, every site other than the current one is blocked from using Widevine unless the user has allowed it.",
+    "message": "Block on other sites by default"
+  },
+  {
+    "name": "IDS_HELIUM_DRM_DOWNLOADING",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Shown in the Widevine prompt while the component downloads",
+    "message": "Installing Widevine..."
+  },
+  {
+    "name": "IDS_HELIUM_DRM_FAILED",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Shown in the Widevine prompt after a failed installation",
+    "message": "Couldn't install Widevine."
+  },
+  {
+    "name": "IDS_HELIUM_DRM_SERVICES_DISABLED",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Shown in the Widevine prompt when Widevine can't be downloaded because component updates are turned off",
+    "message": "Widevine can't be installed while component updates are turned off. Turn them on in Helium services, then reload this page."
+  },
+  {
+    "name": "IDS_HELIUM_DRM_OPEN_SETTINGS",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Button in the Widevine prompt that opens the Helium services settings page, where component updates can be turned on",
+    "message": "Open Helium services"
+  },
+  {
+    "name": "IDS_HELIUM_DRM_RELAUNCH_MESSAGE",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Shown in the Widevine prompt when the browser has to relaunch before it can use the installed Widevine",
+    "message": "Relaunch Helium to finish installing Widevine."
+  },
+  {
     "name": "IDS_EXTENSION_DEBUGGER_ACTIVE",
     "source": "chrome/app/generated_resources.grd",
     "context": "Label, tooltip, accessibility announcement, and bubble title shown after an extension starts debugging the browser.",
@@ -1315,6 +1855,54 @@
     "message": "Show loading progress in the address bar"
   },
   {
+    "name": "IDS_NEW_TAB_BUTTON_CXMENU_NEW_TAB_IN_CONTAINER",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "The label of a context menu item for choosing a container to open a new tab in.",
+    "message": "New tab in a container"
+  },
+  {
+    "name": "IDS_NEW_TAB_BUTTON_CXMENU_NEW_TAB_IN_CONTAINER",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "In Title Case: The label of a context menu item for choosing a container to open a new tab in.",
+    "message": "New Tab in a Container"
+  },
+  {
+    "name": "IDS_HOVER_CARD_DOMAIN_IN_CONTAINER",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "The source line of a hover card for a tab in a container: the name of the container, then the tab's domain. Long lines are cut off at the start, so the domain stays visible.",
+    "message": "<ph name=\"CONTAINER\">$1<ex>Work</ex></ph> · <ph name=\"DOMAIN\">$2<ex>example.com</ex></ph>"
+  },
+  {
+    "name": "IDS_TAB_AX_LABEL_CONTAINER_FORMAT",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Accessibility label for a tab in a container. Example: 'Google Hangouts - Container: Work'",
+    "message": "<ph name=\"TAB_TITLE\">$1<ex>Google Hangouts</ex></ph> - Container: <ph name=\"CONTAINER\">$2<ex>Work</ex></ph>"
+  },
+  {
+    "name": "IDS_AVATAR_BUTTON_CONTAINER_TOOLTIP",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Line in the tooltip and accessible description of the profile button naming the container of the active tab.",
+    "message": "Container: <ph name=\"CONTAINER\">$1<ex>Work</ex></ph>"
+  },
+  {
+    "name": "IDS_PROFILE_MENU_CONTAINERS_TITLE",
+    "source": "chrome/app/generated_resources.grd",
+    "context": "Title in the profile menu for the list of the profile's containers.",
+    "message": "Containers"
+  },
+  {
+    "name": "IDS_HELIUM_APPROVE_UPDATE_MENU_ITEM",
+    "source": "chrome/app/chromium_strings.grd",
+    "context": "App menu item that installs a Helium update that couldn't be installed automatically. macOS may ask for an administrator password. Mac-only.",
+    "message": "Update Helium"
+  },
+  {
+    "name": "IDS_HELIUM_APPROVE_UPDATE_STATUS",
+    "source": "chrome/app/chromium_strings.grd",
+    "context": "Status on the About page when a Helium update is waiting for the user to install it from the app menu. Mac-only.",
+    "message": "Version <ph name=\"VERSION\">$1<ex>0.22.1.1</ex></ph> needs your approval to install. Choose \"Update Helium\" in the menu to continue."
+  },
+  {
     "name": "IDS_CONTENT_CONTEXT_SYSTEM_TRANSLATE",
     "source": "chrome/app/generated_resources.grd",
     "context": "The name of the macOS system Translate command in the content area context menu",
@@ -1331,6 +1919,96 @@
     "source": "chrome/app/settings_chromium_strings.grdp",
     "context": "The text displayed when Helium is launched on Linux, but has no existing .desktop file.",
     "message": "Helium cannot be set as default, because no <ph name=\"DESKTOP_FILENAME\">$1<ex>helium.desktop</ex></ph> file was found in any of: ~/.local/share/applications, /usr/share/applications, /usr/local/share/applications."
+  },
+  {
+    "name": "IDS_CXMENU_NO_CONTAINER",
+    "source": "brave/app/containers_strings.grdp",
+    "context": "The label of the 'No container' context menu item, indicating that the tab is not in any container",
+    "message": "No container"
+  },
+  {
+    "name": "IDS_CXMENU_OPEN_IN_CONTAINER",
+    "source": "brave/app/containers_strings.grdp",
+    "context": "Tab menu item that opens a copy of the page in a container in a new tab.",
+    "message": "Open a copy in a container"
+  },
+  {
+    "name": "IDS_CXMENU_OPEN_LINK_IN_CONTAINER",
+    "source": "brave/app/containers_strings.grdp",
+    "context": "Link menu item that opens the link in a container.",
+    "message": "Open link in a container"
+  },
+  {
+    "name": "IDS_CXMENU_OPEN_CONTAINERS_SETTINGS",
+    "source": "brave/app/containers_strings.grdp",
+    "context": "The label of the context menu item for opening the Containers settings page.",
+    "message": "Manage containers"
+  },
+  {
+    "name": "IDS_CXMENU_NEW_TEMPORARY_CONTAINER",
+    "source": "brave/app/containers_strings.grdp",
+    "context": "Creates a new local-only temporary container and opens the URL in it.",
+    "message": "New temporary container"
+  },
+  {
+    "name": "IDS_CXMENU_NO_CONTAINER",
+    "source": "brave/app/containers_strings.grdp",
+    "context": "The label of the 'No container' context menu item, indicating that the tab is not in any container",
+    "message": "No Container"
+  },
+  {
+    "name": "IDS_CXMENU_OPEN_IN_CONTAINER",
+    "source": "brave/app/containers_strings.grdp",
+    "context": "Tab menu item that opens a copy of the page in a container in a new tab.",
+    "message": "Open a Copy in a Container"
+  },
+  {
+    "name": "IDS_CXMENU_OPEN_LINK_IN_CONTAINER",
+    "source": "brave/app/containers_strings.grdp",
+    "context": "Link menu item that opens the link in a container.",
+    "message": "Open Link in a Container"
+  },
+  {
+    "name": "IDS_CXMENU_OPEN_CONTAINERS_SETTINGS",
+    "source": "brave/app/containers_strings.grdp",
+    "context": "The label of the context menu item for opening the Containers settings page.",
+    "message": "Manage Containers"
+  },
+  {
+    "name": "IDS_CXMENU_NEW_TEMPORARY_CONTAINER",
+    "source": "brave/app/containers_strings.grdp",
+    "context": "Creates a new local-only temporary container and opens the URL in it.",
+    "message": "New Temporary Container"
+  },
+  {
+    "name": "IDS_CONTAINERS_DEFAULT_PERSONAL_NAME",
+    "source": "brave/components/resources/containers_strings.grdp",
+    "context": "Default name for the Personal browsing container",
+    "message": "Personal"
+  },
+  {
+    "name": "IDS_CONTAINERS_DEFAULT_WORK_NAME",
+    "source": "brave/components/resources/containers_strings.grdp",
+    "context": "Default name for the Work browsing container",
+    "message": "Work"
+  },
+  {
+    "name": "IDS_CONTAINERS_DEFAULT_SOCIAL_NAME",
+    "source": "brave/components/resources/containers_strings.grdp",
+    "context": "Default name for the Social browsing container",
+    "message": "Social"
+  },
+  {
+    "name": "IDS_CONTAINERS_DEFAULT_SCHOOL_NAME",
+    "source": "brave/components/resources/containers_strings.grdp",
+    "context": "Default name for the School browsing container",
+    "message": "School"
+  },
+  {
+    "name": "IDS_CONTAINERS_TEMPORARY_NAME",
+    "source": "brave/components/resources/containers_strings.grdp",
+    "context": "Name of a temporary container. The placeholder is a short random tag that tells temporary containers apart.",
+    "message": "Temporary <ph name=\"TAG\">$1<ex>3F9A</ex></ph>"
   },
   {
     "name": "IDS_HELIUM_ONBOARDING_PAGE_TITLE",
@@ -1513,6 +2191,30 @@
     "message": "Helium will fetch dictionary files used for spell checking when requested. When disabled, spell checking will not work."
   },
   {
+    "name": "IDS_HELIUM_ONBOARDING_SERVICES_CONNECTIVITY_CHECK_TITLE",
+    "source": "components/helium_onboarding/helium_onboarding_strings.grdp",
+    "context": "Title of the toggle for detecting network sign-in pages, such as captive portals on public Wi-Fi.",
+    "message": "Detect network sign-in pages"
+  },
+  {
+    "name": "IDS_HELIUM_ONBOARDING_SERVICES_CONNECTIVITY_CHECK_DESC",
+    "source": "components/helium_onboarding/helium_onboarding_strings.grdp",
+    "context": "Description of the toggle for detecting network sign-in pages, such as captive portals on public Wi-Fi.",
+    "message": "When a secure website fails to load, Helium checks whether the network wants you to sign in first, like on hotel or airport Wi-Fi. The check is an empty request that doesn't include any of your data."
+  },
+  {
+    "name": "IDS_HELIUM_ONBOARDING_SERVICES_WEB_PUSH_TITLE",
+    "source": "components/helium_onboarding/helium_onboarding_strings.grdp",
+    "context": "Title of the toggle for receiving web push notifications.",
+    "message": "Allow receiving push notifications"
+  },
+  {
+    "name": "IDS_HELIUM_ONBOARDING_SERVICES_WEB_PUSH_DESC",
+    "source": "components/helium_onboarding/helium_onboarding_strings.grdp",
+    "context": "Description of the toggle for receiving web push notifications.",
+    "message": "Websites you allow to send notifications can deliver them through the Helium push server, even when they aren't open. Helium only connects to it while at least one website is subscribed. When disabled, websites can't subscribe to push notifications."
+  },
+  {
     "name": "IDS_HELIUM_ONBOARDING_SERVICES_INSTANCE_TITLE",
     "source": "components/helium_onboarding/helium_onboarding_strings.grdp",
     "context": "Title of the option describing custom Helium services instances.",
@@ -1648,13 +2350,61 @@
     "name": "IDS_HELIUM_ONBOARDING_DATA_IMPORT_TITLE",
     "source": "components/helium_onboarding/helium_onboarding_strings.grdp",
     "context": "Title of the onboarding screen for importing browser data.",
-    "message": "Take your stuff with you"
+    "message": "Import from other browsers"
   },
   {
     "name": "IDS_HELIUM_ONBOARDING_DATA_IMPORT_SUBTITLE",
     "source": "components/helium_onboarding/helium_onboarding_strings.grdp",
     "context": "Subtitle of the onboarding screen for importing browser data.",
-    "message": "Transfer your most important bookmarks, history, and extensions from other browsers."
+    "message": "Transfer your bookmarks, history, and extensions from other browsers."
+  },
+  {
+    "name": "IDS_HELIUM_ONBOARDING_DATA_IMPORT_PROMPT_TITLE",
+    "source": "components/helium_onboarding/helium_onboarding_strings.grdp",
+    "context": "Title of the prompt asking to look for other browsers before showing import options.",
+    "message": "Find browsers to import from"
+  },
+  {
+    "name": "IDS_HELIUM_ONBOARDING_DATA_IMPORT_PROMPT_PERMISSION",
+    "source": "components/helium_onboarding/helium_onboarding_strings.grdp",
+    "context": "Explanation asking for permission to look for other browsers before choosing data to import.",
+    "message": "Allow Helium to look for other browsers on this device so you can choose what to transfer."
+  },
+  {
+    "name": "IDS_HELIUM_ONBOARDING_DATA_IMPORT_ALLOW",
+    "source": "components/helium_onboarding/helium_onboarding_strings.grdp",
+    "context": "Button that allows Helium to look for browsers to import data from.",
+    "message": "Allow"
+  },
+  {
+    "name": "IDS_HELIUM_ONBOARDING_DATA_IMPORT_REFRESH",
+    "source": "components/helium_onboarding/helium_onboarding_strings.grdp",
+    "context": "Accessible label and tooltip for the icon-only button that looks for browsers to import data from again, after the user has changed macOS permissions.",
+    "message": "Refresh"
+  },
+  {
+    "name": "IDS_HELIUM_ONBOARDING_DATA_IMPORT_NO_BROWSERS",
+    "source": "components/helium_onboarding/helium_onboarding_strings.grdp",
+    "context": "Notice shown when no previous browsers are available to import data from.",
+    "message": "No compatible browsers could be found."
+  },
+  {
+    "name": "IDS_HELIUM_ONBOARDING_DATA_IMPORT_DISCOVERY_ERROR",
+    "source": "components/helium_onboarding/helium_onboarding_strings.grdp",
+    "context": "Error shown when looking for browsers fails. The user can retry using the Allow button.",
+    "message": "An error occurred. Please try again."
+  },
+  {
+    "name": "IDS_HELIUM_ONBOARDING_DATA_IMPORT_MAC_NOTICE_TITLE",
+    "source": "components/helium_onboarding/helium_onboarding_strings.grdp",
+    "context": "Title of the macOS-only banner below browser import options.",
+    "message": "Don't see your previous browser?"
+  },
+  {
+    "name": "IDS_HELIUM_ONBOARDING_DATA_IMPORT_MAC_NOTICE_BODY",
+    "source": "components/helium_onboarding/helium_onboarding_strings.grdp",
+    "context": "Explanation of macOS browser detection permissions. Keep the BEGIN/END placeholder pair around the System Settings link, but move it as needed for a natural translation.",
+    "message": "macOS protects some browsers from being automatically detected. To see more options, allow Helium to access them in <ph name=\"BEGIN_LINK_SETTINGS\">$1</ph>System Settings<ph name=\"END_LINK_SETTINGS\">$2</ph>."
   },
   {
     "name": "IDS_HELIUM_ONBOARDING_DATA_IMPORT_BOOKMARKS",

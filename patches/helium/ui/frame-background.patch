@@ -24,8 +24,8 @@
 +#include "ui/views/widget/widget.h"
  
  #if BUILDFLAG(IS_MAC)
- constexpr int kTabStripRegionInternalPaddingMac = 12;
-@@ -76,6 +80,17 @@ constexpr int kTabStripRegionInternalPad
+ inline constexpr int kTabStripRegionInternalPaddingMac = 12;
+@@ -76,6 +80,17 @@ inline constexpr int kTabStripRegionInte
  
  namespace {
  
@@ -43,7 +43,7 @@
  class FrameGrabHandle : public views::View {
    METADATA_HEADER(FrameGrabHandle, views::View)
  
-@@ -160,9 +175,11 @@ HorizontalTabStripRegionViewOld::Horizon
+@@ -172,9 +187,11 @@ HorizontalTabStripRegionViewOld::Horizon
      BrowserView* browser_view)
      : browser_view_(browser_view),
        action_view_controller_(std::make_unique<views::ActionViewController>()) {
@@ -57,7 +57,7 @@
  
    SetLayoutManager(std::make_unique<views::FlexLayout>())
        ->SetOrientation(views::LayoutOrientation::kHorizontal);
-@@ -757,9 +774,11 @@ HorizontalTabStripRegionViewNew::Horizon
+@@ -709,9 +726,11 @@ HorizontalTabStripRegionViewNew::Horizon
            ui::TouchUiController::Get()->RegisterCallback(base::BindRepeating(
                &HorizontalTabStripRegionViewNew::UpdateButtonBorders,
                base::Unretained(this)))) {
@@ -73,7 +73,7 @@
        ->SetOrientation(views::LayoutOrientation::kHorizontal);
 --- a/chrome/browser/ui/views/frame/layout/browser_view_layout_impl.cc
 +++ b/chrome/browser/ui/views/frame/layout/browser_view_layout_impl.cc
-@@ -314,11 +314,10 @@ void BrowserViewLayoutImpl::ConfigureTop
+@@ -328,11 +328,10 @@ void BrowserViewLayoutImpl::ConfigureTop
      const BrowserLayoutParams& params,
      CustomCornersBackground* background) {
    if (is_fullscreen(delegate().GetBrowserWindowState())) {
@@ -90,7 +90,7 @@
      background->SetVisible(false);
 --- a/chrome/browser/ui/views/tabs/tab_strip.cc
 +++ b/chrome/browser/ui/views/tabs/tab_strip.cc
-@@ -1164,11 +1164,6 @@ TabStrip::TabStrip(
+@@ -1184,11 +1184,6 @@ TabStrip::TabStrip(
        hover_card_controller_(std::move(hover_card_controller)),
        drag_context_(*AddChildView(std::make_unique<TabDragContextImpl>(this))),
        style_(TabStyle::Get()) {
@@ -102,3 +102,13 @@
    Init();
  
    SetProperty(views::kElementIdentifierKey, kTabStripElementId);
+--- a/chrome/browser/ui/views/frame/BUILD.gn
++++ b/chrome/browser/ui/views/frame/BUILD.gn
+@@ -491,6 +491,7 @@ source_set("horizontal_tab_strip_region_
+   deps = [
+     ":browser_view_header",
+     ":safe_invoke",
++    ":themed_background",
+     "//chrome/app:generated_resources",
+     "//chrome/browser/glic",
+     "//chrome/browser/ui:browser_actions",

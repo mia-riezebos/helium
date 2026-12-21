@@ -31,7 +31,7 @@
    InvalidateLayout();
  }
  
-@@ -440,6 +441,10 @@ void MultiContentsView::OnThemeChanged()
+@@ -441,6 +442,10 @@ void MultiContentsView::OnThemeChanged()
    UpdateContentsBorderAndOverlay();
  }
  
@@ -42,7 +42,7 @@
  int MultiContentsView::GetInactiveIndex() const {
    return active_index_ == 0 ? 1 : 0;
  }
-@@ -794,16 +799,37 @@ int MultiContentsView::GetMinViewSize(gf
+@@ -795,16 +800,37 @@ int MultiContentsView::GetMinViewSize(gf
  }
  
  void MultiContentsView::UpdateContentsBorderAndOverlay() {
@@ -85,7 +85,7 @@
    }
  }
  
-@@ -846,6 +872,9 @@ void MultiContentsView::SetShouldShowTop
+@@ -847,6 +873,9 @@ void MultiContentsView::SetShouldShowTop
      return;
    }
    contents_separators_.should_show_top = should_show;
@@ -95,7 +95,7 @@
    // This can be called during BrowserView layout, so protect against creating a
    // layout loop.
    InvalidateLayout(/*avoid_propagate_during_layout=*/true);
-@@ -856,6 +885,9 @@ void MultiContentsView::SetSplitViewInse
+@@ -857,6 +886,9 @@ void MultiContentsView::SetSplitViewInse
      return;
    }
    split_view_insets_ = insets;
@@ -107,7 +107,7 @@
    InvalidateLayout(/*avoid_propagate_during_layout=*/true);
 --- a/chrome/browser/ui/views/frame/browser_view.cc
 +++ b/chrome/browser/ui/views/frame/browser_view.cc
-@@ -2388,6 +2388,8 @@ void BrowserView::FullscreenStateChanged
+@@ -2468,6 +2468,8 @@ void BrowserView::FullscreenStateChanged
        ->fullscreen_controller()
        ->WindowFullscreenStateChanged();
  
@@ -176,7 +176,7 @@
  
    auto devtools_web_view =
        std::make_unique<views::WebView>(browser_view->GetProfile());
-@@ -192,9 +193,16 @@ std::vector<views::View*> ContentsContai
+@@ -191,9 +192,16 @@ std::vector<views::View*> ContentsContai
  
  void ContentsContainerView::UpdateBorderAndOverlay(bool is_in_split,
                                                     bool is_active,
@@ -194,7 +194,7 @@
  
    if (!is_in_split) {
      if (split_changed) {
-@@ -210,6 +218,8 @@ void ContentsContainerView::UpdateBorder
+@@ -209,6 +217,8 @@ void ContentsContainerView::UpdateBorder
      if (split_changed) {
        SetBorder(views::CreateEmptyBorder(gfx::Insets(
            kSplitViewContentPadding + ContentsContainerOutline::kThickness)));
@@ -445,7 +445,7 @@
  #include "chrome/browser/ui/views/interaction/browser_elements_views.h"
  #include "chrome/browser/ui/webui/webui_embedding_context.h"
  #include "chrome/common/pref_names.h"
-@@ -904,7 +905,7 @@ void OverlayBaseController::SetOverlayRo
+@@ -962,7 +963,7 @@ void OverlayBaseController::SetOverlayRo
    }
    const bool right_aligned = is_right_aligned != base::i18n::IsRTL();
    const gfx::RoundedCornersF radii =
@@ -454,3 +454,23 @@
                 : gfx::RoundedCornersF{right_aligned ? 0 : radius,
                                        right_aligned ? radius : 0, 0, 0};
  
+--- a/chrome/browser/ui/lens/BUILD.gn
++++ b/chrome/browser/ui/lens/BUILD.gn
+@@ -255,6 +255,7 @@ if (!is_android) {
+       "//chrome/browser/ui/views/bubble",
+       "//chrome/browser/ui/views/frame:browser_view_header",
+       "//chrome/browser/ui/views/frame:multi_contents_view",
++      "//chrome/browser/ui/views/helium:frame_corner_radius",
+       "//chrome/browser/ui/views/interaction",
+       "//chrome/browser/ui/views/page_action",
+       "//chrome/browser/ui/views/toolbar",
+--- a/chrome/browser/ui/views/frame/BUILD.gn
++++ b/chrome/browser/ui/views/frame/BUILD.gn
+@@ -3183,6 +3183,7 @@ source_set("contents_container_view_impl
+     "//chrome/browser/ui:view_ids",
+     "//chrome/browser/ui/ai_overlay_dialog",
+     "//chrome/browser/ui/read_anything:views",
++    "//chrome/browser/ui/views/helium:frame_corner_radius",
+     "//chrome/browser/ui/views/indigo",
+     "//chrome/browser/ui/views/new_tab_footer",
+     "//chrome/common:chrome_features",

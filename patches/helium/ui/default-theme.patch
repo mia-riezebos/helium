@@ -20,9 +20,9 @@
        .baseColor="${this.greyDefaultColor_.base}"
 --- a/chrome/browser/themes/theme_service.cc
 +++ b/chrome/browser/themes/theme_service.cc
-@@ -355,6 +355,12 @@ ThemeService::~ThemeService() = default;
- void ThemeService::Init() {
-   theme_helper_->DCheckCalledOnValidSequence();
+@@ -400,6 +400,12 @@ void ThemeService::Init() {
+ #endif
+   }
  
 +  if (profile_->IsNewProfile() && !UsingPolicyTheme() &&
 +      !profile_->GetPrefs()->HasPrefPath(prefs::kCurrentThemeID) &&
@@ -33,7 +33,7 @@
    InitFromPrefs();
  
    // ThemeObserver should be constructed before calling
-@@ -480,6 +486,8 @@ void ThemeService::UseDefaultTheme() {
+@@ -531,6 +537,8 @@ void ThemeService::UseDefaultTheme() {
    }
  
    ClearThemeData(/*reset_all_settings=*/true);
@@ -42,3 +42,16 @@
    NotifyThemeChanged();
  }
  
+--- a/ui/webui/resources/cr_components/theme_color_picker/theme_hue_slider_dialog.css
++++ b/ui/webui/resources/cr_components/theme_color_picker/theme_hue_slider_dialog.css
+@@ -20,7 +20,9 @@ dialog {
+       var(--cr-fallback-color-on-surface));
+   height: 137px;
+   overflow: hidden;
+-  margin: 0;
++
++  /* Visual offset due to one less theme option than upstream */
++  margin: 0 0 0 96px;
+   padding: 0;
+   width: 296px;
+ }

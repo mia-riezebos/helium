@@ -39,7 +39,15 @@
  #if BUILDFLAG(ENABLE_BOUND_SESSION_CREDENTIALS)
  #include "chrome/common/bound_session_request_throttled_handler.h"
  #include "net/cookies/cookie_util.h"
-@@ -174,71 +170,6 @@ void GoogleURLLoaderThrottle::DetachFrom
+@@ -73,6 +69,7 @@ RequestBoundSessionStatus GetRequestSing
+   return RequestBoundSessionStatus::kCoveredWithMissingCookie;
+ }
+ 
++[[maybe_unused]]
+ bool IsCoveredRequestBoundSessionStatus(RequestBoundSessionStatus status) {
+   switch (status) {
+     case RequestBoundSessionStatus::kNotCovered:
+@@ -174,71 +171,6 @@ void GoogleURLLoaderThrottle::DetachFrom
  void GoogleURLLoaderThrottle::WillStartRequest(
      network::ResourceRequest* request,
      bool* defer) {
@@ -111,7 +119,7 @@
  }
  
  void GoogleURLLoaderThrottle::WillRedirectRequest(
-@@ -246,102 +177,12 @@ void GoogleURLLoaderThrottle::WillRedire
+@@ -246,102 +178,12 @@ void GoogleURLLoaderThrottle::WillRedire
      const network::mojom::URLResponseHead& response_head,
      bool* defer,
      network::HttpRequestHeadersUpdateParams* headers_update_params) {
@@ -214,9 +222,19 @@
  }
  
  #if BUILDFLAG(ENABLE_BOUND_SESSION_CREDENTIALS)
+--- a/chrome/common/google_url_loader_throttle.h
++++ b/chrome/common/google_url_loader_throttle.h
+@@ -86,7 +86,6 @@ class GoogleURLLoaderThrottle final : pu
+       bound_session_request_throttled_handler_;
+   std::optional<base::TimeTicks> bound_session_request_throttled_start_time_;
+   bool is_main_frame_navigation_ = false;
+-  bool sends_cookies_ = false;
+   // `true` if at least one URL in the redirect chain was affected.
+   bool is_covered_by_bound_session_ = false;
+   bool is_deferred_for_bound_session_ = false;
 --- a/components/google/core/common/google_util.cc
 +++ b/components/google/core/common/google_util.cc
-@@ -34,116 +34,6 @@ namespace google_util {
+@@ -37,121 +37,6 @@ namespace google_util {
  
  namespace {
  
@@ -296,6 +314,11 @@
 -  if (base_url.is_valid() && (canonical_host == base_url.host())) {
 -    return true;
 -  }
+-  const GURL& base_suggestion_url(CommandLineGoogleBaseSuggestionURL());
+-  if (base_suggestion_url.is_valid() &&
+-      (canonical_host == base_suggestion_url.host())) {
+-    return true;
+-  }
 -
 -  static constexpr auto google_tlds =
 -      base::MakeFixedFlatSet<std::string_view>({GOOGLE_TLD_LIST});
@@ -330,16 +353,17 @@
 -  return google_subdomains.contains(host);
 -}
 -
- }  // namespace
- 
- BASE_FEATURE(kIsViewerGoogleSearchUrl, base::FEATURE_ENABLED_BY_DEFAULT);
-@@ -154,13 +44,6 @@ const char kGoogleHomepageURL[] = "https
+ // Reads and caches a URL from a CommandLine switch, re-parsing if the switch
+ // value changes (e.g. in unit tests).
+ //
+@@ -195,14 +80,6 @@ const char kGoogleHomepageURL[] = "https
  const char kGoogleSearchPrewarmPath[] = "/search/warmup.html";
  
  bool HasGoogleSearchQueryParam(std::string_view str) {
 -  url::Component query(0, static_cast<int>(str.length())), key, value;
 -  while (url::ExtractQueryKeyValue(str, &query, &key, &value)) {
--    std::string_view key_str = str.substr(key.begin, key.len);
+-    std::string key_str = base::ToLowerASCII(
+-        base::UnescapeBinaryURLComponent(str.substr(key.begin, key.len)));
 -    if (key_str == "q" || key_str == "as_q" || key_str == "imgurl") {
 -      return true;
 -    }
@@ -347,7 +371,7 @@
    return false;
  }
  
-@@ -171,186 +54,57 @@ std::string GetGoogleLocale(const std::s
+@@ -222,179 +99,63 @@ base::i18n::LanguageTag GetGoogleLocale(
  
  GURL AppendGoogleLocaleParam(const GURL& url,
                               const std::string& application_locale) {
@@ -394,23 +418,21 @@
  }
  
  const GURL& CommandLineGoogleBaseURL() {
--  // Unit tests may add command-line flags after the first call to this
--  // function, so we don't simply initialize a static |base_url| directly and
--  // then unconditionally return it.
--  static base::NoDestructor<std::string> switch_value;
-   static base::NoDestructor<GURL> base_url;
--  std::string current_switch_value(
--      base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
--          switches::kGoogleBaseURL));
--  if (current_switch_value != *switch_value) {
--    *switch_value = current_switch_value;
--    *base_url = url_formatter::FixupURL(*switch_value);
--    if (!base_url->is_valid() || base_url->has_query() || base_url->has_ref()) {
--      *base_url = GURL();
--    }
--  }
+-  static base::NoDestructor<CommandLineURLFetcher> kFetcher(
+-      switches::kGoogleBaseURL);
+-  return kFetcher->GetFromCommandLine(base::CommandLine::ForCurrentProcess());
++  static base::NoDestructor<GURL> base_url;
 +  *base_url = GURL();
-   return *base_url;
++  return *base_url;
+ }
+ 
+ const GURL& CommandLineGoogleBaseSuggestionURL() {
+-  static base::NoDestructor<CommandLineURLFetcher> kFetcher(
+-      switches::kGoogleBaseSuggestionURL);
+-  return kFetcher->GetFromCommandLine(base::CommandLine::ForCurrentProcess());
++  static base::NoDestructor<GURL> base_url;
++  *base_url = GURL();
++  return *base_url;
  }
  
  bool StartsWithCommandLineGoogleBaseURL(const GURL& url) {
@@ -600,7 +622,7 @@
  bool IsProbablyGoogleSearchUrl(const GURL& url) {
 --- a/components/search_engines/template_url.cc
 +++ b/components/search_engines/template_url.cc
-@@ -628,10 +628,7 @@ std::u16string TemplateURLRef::SearchTer
+@@ -709,10 +709,7 @@ std::u16string TemplateURLRef::SearchTer
  bool TemplateURLRef::HasGoogleBaseURLs(
      const SearchTermsData& search_terms_data) const {
    ParseIfNecessary(search_terms_data);
@@ -738,7 +760,7 @@
  }  // namespace variations
 --- a/content/browser/preloading/prefetch/prefetch_resource_request_utils.cc
 +++ b/content/browser/preloading/prefetch/prefetch_resource_request_utils.cc
-@@ -166,41 +166,11 @@ void AddVariationsHeaderForPrefetch(
+@@ -214,41 +214,11 @@ void AddVariationsHeaderForPrefetch(
      bool is_first_party_context_for_variations) {
    CHECK(prefetch_request.browser_context());
  
@@ -782,7 +804,7 @@
                                   IsFirstPartyContext(resource_request));
 --- a/net/base/url_util.cc
 +++ b/net/base/url_util.cc
-@@ -549,28 +549,6 @@ bool HasGoogleHost(const GURL& url) {
+@@ -550,28 +550,6 @@ bool HasGoogleHost(const GURL& url) {
  }
  
  bool IsGoogleHost(std::string_view host) {

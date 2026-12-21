@@ -1,0 +1,59 @@
+--- a/components/translate/core/browser/BUILD.gn
++++ b/components/translate/core/browser/BUILD.gn
+@@ -54,6 +54,8 @@ static_library("browser") {
+     "translate_url_fetcher.h",
+     "translate_url_util.cc",
+     "translate_url_util.h",
++    "translation_provider.cc",
++    "translation_provider.h",
+   ]
+ 
+   deps = [
+--- a/components/translate/core/common/translate_features.cc
++++ b/components/translate/core/common/translate_features.cc
+@@ -40,4 +40,6 @@ bool IsTranslateTriggerEnabled() {
+       kTranslateTrigger.name, base::FeatureList::OVERRIDE_ENABLE_FEATURE);
+ }
+ 
++BASE_FEATURE(kHeliumTranslate, base::FEATURE_DISABLED_BY_DEFAULT);
++
+ }  // namespace translate
+--- a/components/translate/core/common/translate_features.h
++++ b/components/translate/core/common/translate_features.h
+@@ -40,6 +40,9 @@ BASE_DECLARE_FEATURE(kPartialTranslateUs
+ BASE_DECLARE_FEATURE(kTranslateTrigger);
+ bool IsTranslateTriggerEnabled();
+ 
++// Enables translation through registered TranslationProviders.
++BASE_DECLARE_FEATURE(kHeliumTranslate);
++
+ }  // namespace translate
+ 
+ #endif  // COMPONENTS_TRANSLATE_CORE_COMMON_TRANSLATE_FEATURES_H_
+--- a/components/translate/core/browser/translate_client.h
++++ b/components/translate/core/browser/translate_client.h
+@@ -13,6 +13,7 @@
+ #include "components/language/core/browser/accept_languages_service.h"
+ #include "components/translate/core/browser/translate_prefs.h"
+ #include "components/translate/core/browser/translate_step.h"
++#include "components/translate/core/browser/translation_provider.h"
+ #include "components/translate/core/common/translate_errors.h"
+ 
+ class GURL;
+@@ -77,6 +78,16 @@ class TranslateClient {
+   // Reverts PDF translation.
+   virtual void RevertPdfTranslation() {}
+ 
++  // Asks the user whether to set up translating from |source_lang| to
++  // |target_lang| as |setup| describes. If they agree, runs |start_setup| and
++  // shows its progress until it's done.
++  virtual void ConfirmTranslationSetup(
++      const std::string& source_lang,
++      const std::string& target_lang,
++      const TranslationProvider::Setup& setup,
++      TranslationProvider::StartSetupCallback start_setup,
++      TranslationProvider::PrepareCallback callback) = 0;
++
+   // Returns true if Reading Mode is open.
+   virtual bool IsReadingModeOpen() const = 0;
+ };

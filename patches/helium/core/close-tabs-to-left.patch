@@ -1,6 +1,6 @@
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -12235,6 +12235,9 @@ Check your passwords anytime in <ph name
+@@ -11562,6 +11562,9 @@ Check your passwords anytime in <ph name
          <message name="IDS_TAB_CXMENU_CLOSETABSBELOW" desc="The label of the 'Close Tabs Below' Tab context menu item.">
            Close tabs below
          </message>
@@ -10,7 +10,7 @@
          <message name="IDS_TAB_CXMENU_CLOSEALLTABS" desc="The label of the 'Close All Tabs' Tab context menu item.">
            Close all tabs
          </message>
-@@ -12363,6 +12366,9 @@ Check your passwords anytime in <ph name
+@@ -11698,6 +11701,9 @@ Check your passwords anytime in <ph name
          <message name="IDS_TAB_CXMENU_CLOSETABSBELOW" desc="In Title Case: The label of the 'Close Tabs Below' Tab context menu item.">
            Close Tabs Below
          </message>
@@ -22,7 +22,7 @@
          </message>
 --- a/chrome/browser/ui/tabs/tab_menu_model.cc
 +++ b/chrome/browser/ui/tabs/tab_menu_model.cc
-@@ -648,6 +648,19 @@ void TabMenuModel::Build(int index) {
+@@ -695,6 +695,19 @@ void TabMenuModel::Build(tabs::TabHandle
                        IDS_TAB_CXMENU_CLOSEOTHERTABS);
  
    if (showing_vertical_tabs) {
@@ -36,7 +36,7 @@
 +
 +  SetEnabledAt(GetItemCount() - 1,
 +               tab_strip_->IsContextMenuCommandEnabled(
-+                   index, TabStripModel::CommandCloseTabsToLeft));
++                   context_tab, TabStripModel::CommandCloseTabsToLeft));
 +
 +  if (showing_vertical_tabs) {
      AddItemWithStringId(TabStripModel::CommandCloseTabsToRight,
@@ -44,15 +44,23 @@
    } else {
 --- a/chrome/browser/ui/tabs/tab_strip_model.cc
 +++ b/chrome/browser/ui/tabs/tab_strip_model.cc
-@@ -2690,6 +2690,7 @@ bool TabStripModel::IsContextMenuCommand
+@@ -208,6 +208,7 @@ bool ShouldActivateWindowForContextMenuC
+     case TabStripModel::CommandCloseTab:
+     case TabStripModel::CommandCloseOtherTabs:
+     case TabStripModel::CommandCloseTabsToRight:
++    case TabStripModel::CommandCloseTabsToLeft:
+     case TabStripModel::CommandCloseAllTabs:
+       return false;
+     case TabStripModel::CommandNewTabToRight:
+@@ -2985,6 +2986,7 @@ bool TabStripModel::IsContextMenuCommand
      }
  
      case CommandCloseOtherTabs:
 +    case CommandCloseTabsToLeft:
      case CommandCloseTabsToRight: {
-       return !GetIndicesClosedByCommand(context_index, command_id).empty();
+       return HasTabsClosedByCommand(context_tab, command_id);
      }
-@@ -2901,6 +2902,7 @@ void TabStripModel::ExecuteContextMenuCo
+@@ -3274,6 +3276,7 @@ void TabStripModel::ExecuteContextMenuCo
        break;
      }
  
@@ -60,62 +68,33 @@
      case CommandCloseTabsToRight: {
        base::UmaHistogramCounts1000(
            "Tab.ContextMenu.CloseTabsToRight.SelectedTabsCount",
-@@ -3774,15 +3776,22 @@ std::vector<int> TabStripModel::GetIndic
-   if (!ContainsIndex(index)) {
-     return indices;
-   }
--  DCHECK(id == CommandCloseTabsToRight || id == CommandCloseOtherTabs);
-+  DCHECK(id == CommandCloseTabsToRight || id == CommandCloseTabsToLeft ||
-+         id == CommandCloseOtherTabs);
-   bool is_selected = IsTabSelected(index);
-   int last_unclosed_tab = -1;
-+  int first_unclosed_tab = count();
-   if (id == CommandCloseTabsToRight) {
-     last_unclosed_tab = is_selected ? *selection_model()
-                                            .GetListSelectionModel()
-                                            .selected_indices()
-                                            .rbegin()
-                                     : index;
-+  } else if (id == CommandCloseTabsToLeft) {
-+    first_unclosed_tab =
-+        is_selected
-+            ? *selection_model_.GetListSelectionModel().selected_indices().begin()
-+            : index;
-   }
- 
-   // If the tab that the context menu command is invoked on is not selected and
-@@ -3798,6 +3807,10 @@ std::vector<int> TabStripModel::GetIndic
-   // NOTE: callers expect the vector to be sorted in descending order.
-   std::optional<tab_groups::TabGroupId> focused_group = GetFocusedGroup();
-   for (int i = count() - 1; i > last_unclosed_tab; --i) {
-+    if (id == CommandCloseTabsToLeft && i >= first_unclosed_tab) {
-+      continue;
-+    }
-+
-     // Skip tabs that are not part of the focused group.
-     if (focused_group.has_value() && GetTabGroupForTab(i) != focused_group) {
-       continue;
-@@ -3817,7 +3830,8 @@ std::vector<tabs::TabInterface*> TabStri
+@@ -4312,20 +4315,24 @@ std::vector<tabs::TabHandle> TabStripMod
      return {};
    }
  
--  DCHECK(id == CommandCloseTabsToRight || id == CommandCloseOtherTabs);
-+  DCHECK(id == CommandCloseTabsToRight || id == CommandCloseTabsToLeft ||
-+         id == CommandCloseOtherTabs);
+-  CHECK(id == CommandCloseTabsToRight || id == CommandCloseOtherTabs,
++  CHECK(id == CommandCloseTabsToRight || id == CommandCloseTabsToLeft ||
++            id == CommandCloseOtherTabs,
+         base::NotFatalUntil::M162);
  
-   tabs::TabInterface* invoked_tab = GetTabAtIndex(index);
+   std::vector<tabs::TabHandle> tabs_to_close;
  
-@@ -3840,6 +3854,10 @@ std::vector<tabs::TabInterface*> TabStri
-     }
+   auto start_it = begin();
++  auto end_it = end();
  
-     if (tab == invoked_tab || tab->IsPinned()) {
-+      if (id == CommandCloseTabsToLeft && tab == invoked_tab) {
-+        break;
-+      }
-+
-       continue;
-     }
+   if (id == CommandCloseTabsToRight) {
+     start_it = tabs::TabCollection::TabIterator(invoked_tab);
++  } else if (id == CommandCloseTabsToLeft) {
++    end_it = tabs::TabCollection::TabIterator(invoked_tab);
+   }
  
+   std::optional<tab_groups::TabGroupId> focused_group = GetFocusedGroup();
+ 
+-  for (auto it = start_it; it != end(); ++it) {
++  for (auto it = start_it; it != end_it; ++it) {
+     tabs::TabInterface* tab = *it;
+ 
+     // Skip tabs unless they are part of the focused group.
 --- a/components/tabs/public/tab_context_menu_command.h
 +++ b/components/tabs/public/tab_context_menu_command.h
 @@ -16,6 +16,7 @@ enum TabContextMenuCommand {

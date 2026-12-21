@@ -11,7 +11,7 @@
  float ToolbarButton::GetCornerRadiusFor(ToolbarButton::Edge edge) const {
 --- a/chrome/browser/ui/views/toolbar/toolbar_icon_container_view.cc
 +++ b/chrome/browser/ui/views/toolbar/toolbar_icon_container_view.cc
-@@ -46,7 +46,7 @@ void ToolbarIconContainerView::RoundRect
+@@ -45,7 +45,7 @@ void ToolbarIconContainerView::RoundRect
    gfx::Canvas* canvas = paint_recorder.canvas();
  
    const int radius = ChromeLayoutProvider::Get()->GetCornerRadiusMetric(
@@ -33,7 +33,7 @@
          SkRRect::MakeRectXY(gfx::RectToSkRect(rect), radii, radii));
 --- a/chrome/browser/ui/views/toolbar/split_tabs_button.cc
 +++ b/chrome/browser/ui/views/toolbar/split_tabs_button.cc
-@@ -200,7 +200,7 @@ void SplitTabsToolbarButton::UpdateButto
+@@ -199,7 +199,7 @@ void SplitTabsToolbarButton::UpdateButto
    const bool is_active_tab_in_split = IsActiveTabInSplit();
    UpdateButtonIcon();
    UpdateStatusIndicator(is_active_tab_in_split);

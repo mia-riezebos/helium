@@ -22,7 +22,7 @@
  #include <memory>
  
  #include "base/values.h"
-+#include "components/search_engines/template_url_bang_manager.h"
++#include "components/search_engines/template_url_bang.h"
  
  namespace TemplateURLPrepopulateData {
  struct PrepopulatedEngine;
@@ -34,16 +34,17 @@
  #endif  // COMPONENTS_SEARCH_ENGINES_TEMPLATE_URL_DATA_UTIL_H_
 --- a/components/search_engines/BUILD.gn
 +++ b/components/search_engines/BUILD.gn
-@@ -45,6 +45,8 @@ static_library("search_engines") {
+@@ -47,6 +47,9 @@ static_library("search_engines") {
      "search_terms_data.h",
      "template_url.cc",
      "template_url.h",
++    "template_url_bang.h",
 +    "template_url_bang_manager.cc",
 +    "template_url_bang_manager.h",
      "template_url_data.cc",
      "template_url_data.h",
      "template_url_data_util.cc",
-@@ -92,6 +94,7 @@ static_library("search_engines") {
+@@ -94,6 +97,7 @@ static_library("search_engines") {
      "//components/country_codes",
      "//components/crash/core/common:crash_key",
      "//components/database_utils",
@@ -53,15 +54,15 @@
      "//components/lens:lens_url_utils",
 --- a/components/search_engines/template_url_data_util.cc
 +++ b/components/search_engines/template_url_data_util.cc
-@@ -15,6 +15,7 @@
+@@ -13,6 +13,7 @@
+ #include "base/strings/utf_string_conversions.h"
+ #include "base/values.h"
  #include "components/search_engines/default_search_manager.h"
++#include "components/search_engines/template_url_bang.h"
  #include "components/search_engines/template_url_data.h"
  #include "components/search_engines/template_url_starter_pack_data.h"
-+#include "components/search_engines/template_url_bang_manager.h"
  #include "third_party/search_engines_data/resources/definitions/prepopulated_engines.h"
- #include "ui/base/l10n/l10n_util.h"
- #include "url/gurl.h"
-@@ -528,3 +529,20 @@ std::unique_ptr<TemplateURLData> Templat
+@@ -530,3 +531,21 @@ std::unique_ptr<TemplateURLData> Templat
  
    return turl;
  }
@@ -76,6 +77,7 @@
 +  favicon_url.path() = "/favicon.ico";
 +  turl.favicon_url = std::move(favicon_url);
 +  turl.bang_id = 1 + bang.id;
++  turl.bang_category = bang.category;
 +
 +  turl.safe_for_autoreplace = false;
 +  turl.GenerateSyncGUID();
@@ -84,17 +86,21 @@
 +}
 --- a/components/search_engines/template_url_service.cc
 +++ b/components/search_engines/template_url_service.cc
-@@ -39,6 +39,8 @@
+@@ -37,9 +37,12 @@
+ #include "base/strings/string_util.h"
+ #include "base/strings/stringprintf.h"
  #include "base/strings/utf_string_conversions.h"
++#include "base/task/thread_pool.h"
  #include "build/build_config.h"
  #include "components/country_codes/country_codes.h"
-+#include "components/helium_services/pref_names.h"
-+#include "components/helium_services/helium_services_helpers.h"
  #include "components/google/core/common/google_util.h"
++#include "components/helium_services/helium_services_helpers.h"
++#include "components/helium_services/pref_names.h"
  #include "components/metrics/profile_metrics_service.h"
  #include "components/omnibox/common/omnibox_feature_configs.h"
-@@ -60,7 +62,9 @@
- #include "components/search_engines/search_engines_switches.h"
+ #include "components/omnibox/common/omnibox_features.h"
+@@ -60,7 +63,9 @@
+ #include "components/search_engines/search_engines_pref_names.h"
  #include "components/search_engines/search_terms_data.h"
  #include "components/search_engines/template_url.h"
 +#include "components/search_engines/template_url_bang_manager.h"
@@ -103,7 +109,7 @@
  #include "components/search_engines/template_url_prepopulate_data.h"
  #include "components/search_engines/template_url_prepopulate_data_resolver.h"
  #include "components/search_engines/template_url_service_client.h"
-@@ -76,6 +80,7 @@
+@@ -75,6 +80,7 @@
  #include "components/sync/protocol/search_engine_specifics.pb.h"
  #include "components/url_formatter/url_fixer.h"
  #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
@@ -111,7 +117,38 @@
  #include "url/gurl.h"
  #include "url/origin.h"
  #include "url/third_party/mozilla/url_parse.h"
-@@ -606,6 +611,7 @@ TemplateURLService::PrepopulatedAndRecen
+@@ -407,8 +413,30 @@ bool ShouldAutocollect() {
+   return !command_line.HasSwitch("disable-search-engine-collection");
+ }
+ 
++// How many of the shortest bang keywords with a prefix AddMatchingKeywords()
++// returns, of those that take a query and of those that don't. KeywordProvider
++// ranks by keyword length and shows at most three.
++constexpr size_t kMaxBangPrefixMatches = 8;
++
+ }  // namespace
+ 
++struct TemplateURLService::BangIndex {
++  using Keyword = std::pair<std::u16string, size_t>;
++  using Host = std::pair<std::string, size_t>;
++
++  // The catalogue the ids below point into.
++  scoped_refptr<const Bangs::Catalogue> catalogue;
++
++  // Sorted by keyword, the first bang for each keyword.
++  std::vector<Keyword> keywords;
++
++  // Sorted by host.
++  std::vector<Host> hosts;
++
++  // By id, whether the bang's url takes search terms.
++  std::vector<bool> replaceable;
++};
++
+ // TemplateURLService::Scoper -------------------------------------------------
+ 
+ class TemplateURLService::Scoper {
+@@ -566,6 +594,7 @@ class TemplateURLService::PreLoadingProv
  
  TemplateURLService::TemplateURLService(
      PrefService& prefs,
@@ -119,16 +156,17 @@
      search_engines::SearchEngineChoiceService& search_engine_choice_service,
      TemplateURLPrepopulateData::Resolver& prepopulate_data_resolver,
      regional_capabilities::RegionalCapabilitiesService&
-@@ -623,6 +629,8 @@ TemplateURLService::TemplateURLService(
-       profile_metrics_service_(profile_metrics_service),
+@@ -583,6 +612,9 @@ TemplateURLService::TemplateURLService(
+       should_autocollect_(true),
        search_terms_data_(std::move(search_terms_data)),
        web_data_service_(web_data_service),
-+      url_loader_factory_(std::move(url_loader_factory)),
-+      bang_manager_(Bangs::BangManager::GetInstance()),
++      bang_manager_(
++          std::make_unique<Bangs::BangManager>(prefs,
++                                               std::move(url_loader_factory))),
        client_(std::move(client)),
        dsp_change_callback_(dsp_change_callback),
        pre_loading_providers_(std::make_unique<PreLoadingProviders>()),
-@@ -639,6 +647,7 @@ TemplateURLService::TemplateURLService(
+@@ -599,6 +631,7 @@ TemplateURLService::TemplateURLService(
  
  TemplateURLService::TemplateURLService(
      PrefService& prefs,
@@ -136,7 +174,7 @@
      search_engines::SearchEngineChoiceService& search_engine_choice_service,
      TemplateURLPrepopulateData::Resolver& prepopulate_data_resolver,
      regional_capabilities::RegionalCapabilitiesService&
-@@ -647,6 +656,7 @@ TemplateURLService::TemplateURLService(
+@@ -607,6 +640,7 @@ TemplateURLService::TemplateURLService(
      base::span<const TemplateURLService::Initializer> initializers)
      : TemplateURLService(
            prefs,
@@ -144,7 +182,7 @@
            search_engine_choice_service,
            prepopulate_data_resolver,
            regional_capabilities_service,
-@@ -729,6 +739,10 @@ bool TemplateURLService::ShowInActivesLi
+@@ -709,6 +743,10 @@ bool TemplateURLService::ShowInActivesLi
  }
  
  bool TemplateURLService::HiddenFromLists(const TemplateURL* t_url) const {
@@ -155,47 +193,367 @@
    switch (t_url->policy_origin()) {
      case TemplateURLData::PolicyOrigin::kDefaultSearchProvider:
        return false;
-@@ -1706,11 +1720,39 @@ void TemplateURLService::Load() {
- 
-   if (web_data_service_) {
-     load_handle_ = web_data_service_->GetKeywords(this);
-+    LoadBangs();
-   } else {
-     ChangeToLoadedState();
+@@ -743,6 +781,59 @@ void TemplateURLService::AddMatchingKeyw
    }
  }
  
-+void TemplateURLService::LoadBangs() {
-+  VLOG(2) << "LoadBangs() called";
-+  bang_manager_->LoadBangs(
-+      url_loader_factory_, prefs_.get(),
-+      base::BindOnce(&TemplateURLService::BangsLoadedCallback,
-+                     weak_ptr_factory_.GetWeakPtr()));
-+}
++void TemplateURLService::AddMatchingKeywordsAndBangs(
++    const std::u16string& prefix,
++    bool supports_replacement_only,
++    TemplateURLVector* turls) {
++  if (prefix.empty() || !turls) {
++    return;
++  }
 +
-+void TemplateURLService::BangsLoadedCallback() {
-+  VLOG(2) << "BangsLoadedCallback() called";
++  AddMatchingKeywords(prefix, supports_replacement_only, turls);
 +
-+  for (const auto& bang : bang_manager_->GetBangs()) {
-+    auto template_data = TemplateURLDataFromBang(bang);
++  if (!bang_index_) {
++    return;
++  }
 +
-+    if (!GetTemplateURLForKeyword(template_data.keyword())) {
-+      template_data.id = ++next_id_;
++  // Callers may go on to drop the bangs that take a query, or the ones that
++  // don't, so split them up.
++  std::vector<const BangIndex::Keyword*> takes_query;
++  std::vector<const BangIndex::Keyword*> fixed_url;
++  for (auto i = std::ranges::lower_bound(bang_index_->keywords, prefix, {},
++                                         &BangIndex::Keyword::first);
++       i != bang_index_->keywords.end() && i->first.starts_with(prefix); ++i) {
++    // Skip bangs that another engine kept out. Created ones stay, to count
++    // toward the limit below.
++    if (!bang_free_at_index_[i->second]) {
++      continue;
++    }
 +
-+      auto t_url = std::make_unique<TemplateURL>(
-+        std::move(template_data), TemplateURL::Type::LOCAL);
-+      auto t_ptr = t_url.get();
-+
-+      template_urls_.push_back(std::move(t_url));
-+      AddToMaps(t_ptr);
++    if (bang_index_->replaceable[i->second]) {
++      takes_query.push_back(&*i);
++    } else if (!supports_replacement_only) {
++      fixed_url.push_back(&*i);
 +    }
 +  }
++
++  // Add the shortest of each, alphabetical among the same length. Ones that
++  // were already created matched above and count toward the limit, so typing
++  // the same prefix again doesn't create any more.
++  for (std::vector<const BangIndex::Keyword*>* bangs :
++       {&takes_query, &fixed_url}) {
++    const size_t count = std::min(bangs->size(), kMaxBangPrefixMatches);
++    std::ranges::partial_sort(*bangs, bangs->begin() + count, {},
++                              [](const BangIndex::Keyword* bang) {
++                                return std::pair(bang->first.size(), bang);
++                              });
++
++    for (size_t i = 0; i < count; ++i) {
++      if (TemplateURL* bang = CreateBang((*bangs)[i]->second)) {
++        turls->push_back(bang);
++      }
++    }
++  }
++}
++
+ TemplateURL* TemplateURLService::GetTemplateURLForKeyword(
+     const std::u16string& keyword) {
+   return const_cast<TemplateURL*>(
+@@ -752,6 +843,16 @@ TemplateURL* TemplateURLService::GetTemp
+ 
+ const TemplateURL* TemplateURLService::GetTemplateURLForKeyword(
+     const std::u16string& keyword) const {
++  if (loaded_ && bang_index_) {
++    const auto bang = std::ranges::lower_bound(
++        bang_index_->keywords, keyword, {}, &BangIndex::Keyword::first);
++    if (bang != bang_index_->keywords.end() && bang->first == keyword) {
++      // Creating the bang doesn't change which keywords exist. It can then
++      // compete with other engines for the keyword below.
++      const_cast<TemplateURLService*>(this)->CreateBang(bang->second);
++    }
++  }
++
+   // Finds and returns the best match for |keyword|.
+   const auto match_range = keyword_to_turl_.equal_range(keyword);
+   if (match_range.first != match_range.second) {
+@@ -796,6 +897,9 @@ TemplateURL* TemplateURLService::GetTemp
+ const TemplateURL* TemplateURLService::GetTemplateURLForHost(
+     const std::string& host) const {
+   if (loaded_) {
++    // Creating the bangs doesn't change which engines exist.
++    const_cast<TemplateURLService*>(this)->CreateBangsForHost(host);
++
+     // `provider_map_` takes care of finding the best TemplateURL for `host`.
+     return provider_map_->GetTemplateURLForHost(host);
+   }
+@@ -1011,12 +1115,18 @@ void TemplateURLService::RegisterExtensi
+ 
+ TemplateURLService::TemplateURLVector TemplateURLService::GetTemplateURLs() {
+   TemplateURLVector result;
++  result.reserve(template_urls_.size());
+   for (const auto& turl : template_urls_) {
+     result.push_back(turl.get());
+   }
+   return result;
+ }
+ 
++bool TemplateURLService::ContainsTemplateURL(const TemplateURL* url) const {
++  return std::ranges::contains(template_urls_, url,
++                               &std::unique_ptr<TemplateURL>::get);
++}
++
+ std::unique_ptr<search_engines::ChoiceScreenData>
+ TemplateURLService::GetChoiceScreenData() {
+   return search_engine_choice_service_->GetChoiceScreenData(
+@@ -1281,6 +1391,8 @@ void TemplateURLService::UpdateProviderF
+   DCHECK(loaded_);
+   DCHECK(potential_search_url.is_valid());
+ 
++  CreateBangsForHost(potential_search_url.GetHost());
++
+   const TemplateURLSet* urls_for_host =
+       provider_map_->GetURLsForHost(potential_search_url.GetHost());
+   if (!urls_for_host) {
+@@ -1318,6 +1430,10 @@ bool TemplateURLService::CanMakeDefault(
+ void TemplateURLService::SetUserSelectedDefaultSearchProvider(
+     TemplateURL* url,
+     search_engines::ChoiceMadeLocation choice_made_location) {
++  if (url && url->bang_id()) {
++    return;
++  }
++
+   // Omnibox keywords cannot be made default. Extension-controlled search
+   // engines can be made default only by the extension itself because they
+   // aren't persisted.
+@@ -1619,7 +1735,8 @@ void TemplateURLService::RemoveUserAdded
+ 
+   std::vector<const TemplateURL*> to_remove;
+   for (const auto& turl : template_urls_) {
+-    if (turl.get() == default_provider) {
++    // Bangs come from the catalogue, and the bangs setting controls them.
++    if (turl.get() == default_provider || turl->bang_id()) {
+       continue;
+     }
+     if (turl->prepopulate_id() == 0 &&
+@@ -1657,6 +1774,214 @@ void TemplateURLService::Load() {
+   }
+ }
+ 
++// static
++std::unique_ptr<TemplateURLService::BangIndex> TemplateURLService::IndexBangs(
++    scoped_refptr<const Bangs::Catalogue> catalogue,
++    std::unique_ptr<SearchTermsData> search_terms_data) {
++  struct Row {
++    std::u16string keyword;
++    size_t id;
++    std::string host;
++  };
++
++  auto index = std::make_unique<BangIndex>();
++  index->replaceable.assign(catalogue->entries.size(), false);
++
++  std::vector<Row> rows;
++  rows.reserve(catalogue->entries.size());
++  for (const Bangs::Bang& bang : catalogue->entries) {
++    TemplateURL turl(TemplateURLDataFromBang(bang), TemplateURL::LOCAL);
++    index->replaceable[bang.id] =
++        turl.url_ref().SupportsReplacement(*search_terms_data);
++
++    std::string host = turl.url_ref().GetHost(*search_terms_data);
++
++    if (host.empty()) {
++      const GURL url(turl.GenerateSearchURL(*search_terms_data));
++      if (url.is_valid() && url.has_host()) {
++        host = url.GetHost();
++      }
++    }
++
++    rows.push_back({turl.keyword(), bang.id, std::move(host)});
++  }
++
++  // Keep the first bang for each keyword.
++  std::ranges::stable_sort(rows, {}, &Row::keyword);
++  const auto duplicates = std::ranges::unique(rows, {}, &Row::keyword);
++  rows.erase(duplicates.begin(), duplicates.end());
++
++  index->keywords.reserve(rows.size());
++  for (Row& row : rows) {
++    if (!row.host.empty()) {
++      index->hosts.emplace_back(std::move(row.host), row.id);
++    }
++
++    index->keywords.emplace_back(std::move(row.keyword), row.id);
++  }
++
++  std::ranges::sort(index->hosts);
++  index->catalogue = std::move(catalogue);
++
++  return index;
++}
++
++TemplateURL* TemplateURLService::CreateBang(size_t id) {
++  if (!CanCreateBang(id)) {
++    return nullptr;
++  }
++
++  TemplateURLData data =
++      TemplateURLDataFromBang(bang_index_->catalogue->entries[id]);
++
++  // Engines on the same host are ranked by time, so date bangs in catalogue
++  // order rather than by when they were first looked up.
++  data.date_created = bangs_indexed_time_ + base::Microseconds(id);
++  data.last_modified = data.date_created;
++
++  auto turl = std::make_unique<TemplateURL>(data, TemplateURL::LOCAL);
++  created_bangs_[id] = true;
++  turl->set_id(TemplateURLID(first_bang_id_.value() + bang_id_offsets_[id]));
++
++  TemplateURL* bang = turl.get();
++  template_urls_.push_back(std::move(turl));
++  AddToMaps(bang);
++
++  return bang;
++}
++
++bool TemplateURLService::CanCreateBang(size_t id) const {
++  // Like when all bangs were created at once: only bangs whose keyword no other
++  // engine had then, and they sit next to engines that take it later.
++  return !created_bangs_[id] && bang_free_at_index_[id];
++}
++
++void TemplateURLService::CreateBangsForHost(std::string_view host) {
++  if (!bang_index_) {
++    return;
++  }
++
++  const auto bangs = std::ranges::equal_range(bang_index_->hosts, host, {},
++                                              &BangIndex::Host::first);
++
++  for (const auto& [bang_host, id] : bangs) {
++    CreateBang(id);
++  }
++}
++
++void TemplateURLService::LoadBangs() {
++  if (!loaded_ || !bang_manager_) {
++    return;
++  }
++
++  bang_manager_->LoadBangs(
++      base::BindRepeating(&TemplateURLService::BangsLoadedCallback,
++                          weak_ptr_factory_.GetWeakPtr()));
++}
++
++void TemplateURLService::BangsLoadedCallback(
++    const Bangs::BangManager::Result& bangs) {
++  if (!bangs || bangs == bang_catalogue_) {
++    return;
++  }
++
++  CHECK(loaded_);
++  bang_catalogue_ = bangs;
++  bang_weak_ptr_factory_.InvalidateWeakPtrs();
++
++  if (bangs->entries.empty()) {
++    OnBangsIndexed(nullptr);
++    return;
++  }
++
++  base::ThreadPool::PostTaskAndReplyWithResult(
++      FROM_HERE, {base::TaskPriority::USER_VISIBLE},
++      base::BindOnce(&IndexBangs, bangs,
++                     SearchTermsData::MakeSnapshot(search_terms_data_.get())),
++      base::BindOnce(&TemplateURLService::OnBangsIndexed,
++                     bang_weak_ptr_factory_.GetWeakPtr()));
++}
++
++void TemplateURLService::OnBangsIndexed(std::unique_ptr<BangIndex> index) {
++  TemplateURL::OwnedTemplateURLVector removed;
++  {
++    Scoper scoper(this);
++    if (std::ranges::any_of(template_urls_, [](const auto& turl) {
++          return turl->bang_id() != 0;
++        })) {
++      provider_map_ = std::make_unique<SearchHostToURLsMap>();
++      for (auto& turl : template_urls_) {
++        if (!turl->bang_id()) {
++          continue;
++        }
++        CHECK_NE(turl.get(), GetDefaultSearchProvider());
++        RemoveFromMaps(turl.get(), /*update_host_map=*/false);
++        if (client_) {
++          client_->DeleteAllSearchTermsForKeyword(turl->id());
++        }
++        removed.push_back(std::move(turl));
++      }
++      std::erase(template_urls_, nullptr);
++      provider_map_->Init(template_urls_, search_terms_data());
++      model_mutated_notification_pending_ = true;
++    }
++
++    // Bangs used in earlier sessions can have search terms saved under their
++    // ids without having been created in this one.
++    if (client_ && bang_index_) {
++      for (const auto& [keyword, id] : bang_index_->keywords) {
++        if (!created_bangs_[id]) {
++          client_->DeleteAllSearchTermsForKeyword(
++              TemplateURLID(first_bang_id_.value() + bang_id_offsets_[id]));
++        }
++      }
++    }
++
++    // Bangs that weren't created yet still count, e.g. for saved shortcuts.
++    if (bang_index_ || index) {
++      model_mutated_notification_pending_ = true;
++    }
++
++    // Replace the index before the scoper notifies observers, so that they
++    // can't create bangs from the old one.
++    bang_index_ = std::move(index);
++    const size_t bang_count =
++        bang_index_ ? bang_index_->catalogue->entries.size() : 0;
++    created_bangs_.assign(bang_count, false);
++    bangs_indexed_time_ = base::Time::Now();
++
++    // Reserve an id for every bang up front, so that a bang gets the same id
++    // whichever bangs are looked up first. Search terms are saved by id.
++    first_bang_id_ = TemplateURLID(next_id_.value() + 1);
++    next_id_ = TemplateURLID(next_id_.value() + bang_count);
++
++    // The bangs that would have been created if they all were at once: the
++    // first one for each keyword that no other engine has.
++    bang_free_at_index_.assign(bang_count, false);
++    if (bang_index_) {
++      for (const auto& [keyword, id] : bang_index_->keywords) {
++        bang_free_at_index_[id] = !keyword_to_turl_.contains(keyword);
++      }
++    }
++
++    // Number them like back then, so that search terms saved by older versions
++    // stay with their bang: those bangs in catalogue order, then the rest.
++    bang_id_offsets_.assign(bang_count, 0);
++    uint32_t offset = 0;
++    for (const bool free : {true, false}) {
++      for (size_t id = 0; id < bang_count; ++id) {
++        if (bang_free_at_index_[id] == free) {
++          bang_id_offsets_[id] = offset++;
++        }
++      }
++    }
++  }
++
++  base::ThreadPool::PostTask(
++      FROM_HERE, {base::TaskPriority::USER_VISIBLE},
++      base::DoNothingWithBoundArgs(std::move(removed)));
 +}
 +
  base::CallbackListSubscription TemplateURLService::RegisterOnLoadedCallback(
      base::OnceClosure callback) {
    return loaded_ ? base::CallbackListSubscription()
-@@ -2706,6 +2748,13 @@ void TemplateURLService::Init() {
+@@ -1945,6 +2270,8 @@ void TemplateURLService::OnHistoryURLVis
+ }
+ 
+ void TemplateURLService::Shutdown() {
++  bang_manager_.reset();
++  bang_weak_ptr_factory_.InvalidateWeakPtrs();
+   for (auto& observer : model_observers_) {
+     observer.OnTemplateURLServiceShuttingDown();
+   }
+@@ -2581,6 +2908,13 @@ void TemplateURLService::Init() {
            &TemplateURLService::OnDefaultSearchProviderGUIDChanged,
            base::Unretained(this)));
  
@@ -209,14 +567,58 @@
    DefaultSearchManager::Source source = DefaultSearchManager::FROM_USER;
    const TemplateURLData* dse =
        default_search_manager_.GetDefaultSearchEngine(&source);
+@@ -2625,7 +2959,8 @@ void TemplateURLService::ApplyInitialize
+   }
+ }
+ 
+-void TemplateURLService::RemoveFromMaps(const TemplateURL* template_url) {
++void TemplateURLService::RemoveFromMaps(const TemplateURL* template_url,
++                                        bool update_host_map) {
+   const std::u16string& keyword = template_url->keyword();
+ 
+   // Remove from |keyword_to_turl_|. No need to find the best
+@@ -2663,7 +2998,7 @@ void TemplateURLService::RemoveFromMaps(
+   }
+ 
+   // |provider_map_| is only initialized after loading has completed.
+-  if (loaded_) {
++  if (loaded_ && update_host_map) {
+     provider_map_->Remove(template_url);
+   }
+ }
+@@ -2733,6 +3068,11 @@ void TemplateURLService::ChangeToLoadedS
+   ApplyEnterpriseSearchChanges(pre_loading_providers_->TakeSearchEngines());
+   pre_loading_providers_.reset();
+ 
++  // Load saved engine IDs before allocating IDs for bangs.
++  if (web_data_service_ || load_failed_) {
++    LoadBangs();
++  }
++
+   if (on_loaded_callback_for_sync_) {
+     std::move(on_loaded_callback_for_sync_).Run();
+   }
+@@ -2745,6 +3085,8 @@ bool TemplateURLService::CanAddAutogener
+   if (!should_autocollect_)
+     return false;
+ 
++  const_cast<TemplateURLService*>(this)->CreateBangsForHost(host);
++
+   const TemplateURLSet* urls = provider_map_->GetURLsForHost(host);
+   if (!urls) {
+     return true;
+@@ -2848,6 +3190,8 @@ void TemplateURLService::UpdateKeywordSe
+     return;
+   }
+ 
++  CreateBangsForHost(details.url.GetHost());
++
+   const TemplateURLSet* urls_for_host =
+       provider_map_->GetURLsForHost(details.url.GetHost());
+   if (!urls_for_host) {
 --- a/components/search_engines/template_url_service.h
 +++ b/components/search_engines/template_url_service.h
-@@ -35,10 +35,12 @@
- #include "components/search_engines/search_host_to_urls_map.h"
- #include "components/search_engines/search_terms_data.h"
- #include "components/search_engines/template_url.h"
-+#include "components/search_engines/template_url_bang_manager.h"
- #include "components/search_engines/template_url_starter_pack_data.h"
+@@ -39,10 +39,16 @@
  #include "components/sync/model/sync_change.h"
  #include "components/sync/model/syncable_service.h"
  #include "components/webdata/common/web_data_service_consumer.h"
@@ -224,7 +626,16 @@
  #if BUILDFLAG(IS_ANDROID)
  #include "base/android/scoped_java_ref.h"
  #endif
-@@ -190,6 +192,7 @@ class TemplateURLService final : public
+ 
++namespace Bangs {
++class BangManager;
++class Catalogue;
++}  // namespace Bangs
++
+ class GURL;
+ class PrefService;
+ class TemplateURLServiceClient;
+@@ -151,6 +157,7 @@ class TemplateURLService final : public
  
    TemplateURLService(
        PrefService& prefs,
@@ -232,7 +643,7 @@
        search_engines::SearchEngineChoiceService& search_engine_choice_service,
        TemplateURLPrepopulateData::Resolver& prepopulate_data_resolver,
        regional_capabilities::RegionalCapabilitiesService&
-@@ -204,6 +207,7 @@ class TemplateURLService final : public
+@@ -165,6 +172,7 @@ class TemplateURLService final : public
    // some template URL data.
    explicit TemplateURLService(
        PrefService& prefs,
@@ -240,7 +651,31 @@
        search_engines::SearchEngineChoiceService& search_engine_choice_service,
        TemplateURLPrepopulateData::Resolver& prepopulate_data_resolver,
        regional_capabilities::RegionalCapabilitiesService&
-@@ -570,6 +574,8 @@ class TemplateURLService final : public
+@@ -224,6 +232,13 @@ class TemplateURLService final : public
+                            bool supports_replacement_only,
+                            TemplateURLVector* turls);
+ 
++  // Like AddMatchingKeywords(), and also adds the shortest bangs with `prefix`,
++  // creating their TemplateURLs, since bangs are only created when they're
++  // looked up.
++  void AddMatchingKeywordsAndBangs(const std::u16string& prefix,
++                                   bool supports_replacement_only,
++                                   TemplateURLVector* turls);
++
+   // Looks up `keyword` and returns the best `TemplateURL` for it. Returns
+   // `nullptr` if the keyword was not found. The caller should not try to delete
+   // the returned pointer; the data store retains ownership of it.
+@@ -323,6 +338,9 @@ class TemplateURLService final : public
+   // by TemplateURLService and should not be deleted.
+   TemplateURLVector GetTemplateURLs();
+ 
++  // Checks membership without dereferencing the pointer or copying the list.
++  bool ContainsTemplateURL(const TemplateURL* url) const;
++
+   // Returns key information needed to show a search engine choice screen, like
+   // the template URLs for the engines to show. See
+   // `search_engines::ChoiceScreenData` for more details.
+@@ -540,6 +558,8 @@ class TemplateURLService final : public
    // OnTemplateURLServiceChanged.
    void Load();
  
@@ -249,328 +684,74 @@
    // Registers a callback to be called when the service has loaded.
    //
    // If the service has already loaded, this function does nothing.
-@@ -803,6 +809,8 @@ class TemplateURLService final : public
+@@ -754,13 +774,28 @@ class TemplateURLService final : public
  
    void Init();
  
-+  void BangsLoadedCallback();
++  // Bangs only become TemplateURLs when their keyword or host is looked up.
++  struct BangIndex;
++  static std::unique_ptr<BangIndex> IndexBangs(
++      scoped_refptr<const Bangs::Catalogue> catalogue,
++      std::unique_ptr<SearchTermsData> search_terms_data);
++
++  void BangsLoadedCallback(const scoped_refptr<const Bangs::Catalogue>& bangs);
++  void OnBangsIndexed(std::unique_ptr<BangIndex> index);
++
++  // Adds the TemplateURL for the bang with `id`, if CanCreateBang().
++  TemplateURL* CreateBang(size_t id);
++  bool CanCreateBang(size_t id) const;
++  void CreateBangsForHost(std::string_view host);
 +
    // Simulate a loaded `TemplateURLService`.
    void ApplyInitializersForTesting(
        base::span<const TemplateURLService::Initializer> initializers);
-@@ -1008,6 +1016,10 @@ class TemplateURLService final : public
+ 
+   // Removes `template_url` from various internal maps
+   // (`keyword_to_turl_`, `guid_to_turl_`, `id_to_turl_`, `provider_map_`).
+-  void RemoveFromMaps(const TemplateURL* template_url);
++  void RemoveFromMaps(const TemplateURL* template_url,
++                      bool update_host_map = true);
+ 
+   // Adds `template_url` to various internal maps
+   // (`keyword_to_turl_`, `guid_to_turl_`, `id_to_turl_`, `provider_map_`) if
+@@ -959,6 +994,18 @@ class TemplateURLService final : public
    // Service used to store entries.
    scoped_refptr<KeywordWebDataService> web_data_service_;
  
-+  scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
-+
-+  Bangs::BangManager* bang_manager_;
++  std::unique_ptr<Bangs::BangManager> bang_manager_;
++  scoped_refptr<const Bangs::Catalogue> bang_catalogue_;
++  std::unique_ptr<BangIndex> bang_index_;
++  std::vector<bool> created_bangs_;
++  TemplateURLID first_bang_id_;
++  // By bang id, the bang's TemplateURLID minus `first_bang_id_`.
++  std::vector<uint32_t> bang_id_offsets_;
++  // By bang id, whether no other engine had the bang's keyword when the index
++  // was installed.
++  std::vector<bool> bang_free_at_index_;
++  base::Time bangs_indexed_time_;
 +
    std::unique_ptr<TemplateURLServiceClient> client_;
  
    // This closure is run when the default search provider is set to Google.
---- /dev/null
-+++ b/components/search_engines/template_url_bang_manager.cc
-@@ -0,0 +1,217 @@
-+// Copyright 2025 The Helium Authors
-+// You can use, redistribute, and/or modify this source code under
-+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
-+
-+#include "components/search_engines/template_url_bang_manager.h"
-+
-+#include <memory>
-+#include <string>
-+#include <vector>
-+#include <map>
-+
-+#include "base/functional/bind.h"
-+#include "base/functional/callback.h"
-+#include "base/memory/weak_ptr.h"
-+#include "base/memory/singleton.h"
-+#include "base/json/json_reader.h"
-+#include "components/helium_services/helium_services_helpers.h"
-+#include "net/base/load_flags.h"
-+#include "net/http/http_status_code.h"
-+#include "services/network/public/cpp/resource_request.h"
-+#include "services/network/public/cpp/simple_url_loader.h"
-+#include "services/network/public/cpp/shared_url_loader_factory.h"
-+#include "services/network/public/mojom/url_response_head.mojom.h"
-+#include "url/gurl.h"
-+
-+namespace Bangs {
-+
-+const int kMaxFetchRetries = 3;
-+const int kFetchTimeoutSeconds = 30;
-+
-+constexpr net::NetworkTrafficAnnotationTag kCustomizationDocumentNetworkTag =
-+    net::DefineNetworkTrafficAnnotation("native_bangs",
-+                                        R"(
-+        semantics {
-+            sender: "Native bang loader"
-+            description:
-+            "Get data for native bangs."
-+            trigger:
-+            "Triggered when the browser is opened. "
-+            data: "None."
-+            destination: GOOGLE_OWNED_SERVICE
-+        }
-+        policy {
-+            cookies_allowed: NO
-+        })");
-+
-+
-+BangManager* BangManager::GetInstance() {
-+    return base::Singleton<
-+        BangManager,
-+        base::DefaultSingletonTraits<BangManager>
-+    >::get();
-+}
-+
-+BangCategory BangManager::GetCategoryForBang(size_t index) const {
-+    if (auto category = category_map_.find(index - 1); category != category_map_.end()) {
-+        return category->second;
-+    }
-+
-+    return BANG_CATEGORY_OTHER;
-+}
-+
-+BangCategory BangManager::GetCategoryFromJSONObject(std::string_view sc) const {
-+    if (sc == "ai") {
-+        return BANG_CATEGORY_AI;
-+    }
-+
-+    return BANG_CATEGORY_OTHER;
-+}
-+
-+void BangManager::LoadBangs(
-+    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
-+    PrefService& prefs,
-+    base::OnceClosure callback) {
-+    if (bangs_.empty() && !load_pending_) {
-+        load_pending_ = true;
-+        DoStartFileFetch(url_loader_factory, prefs);
-+    } else if (!load_pending_) {
-+        std::move(callback).Run();
-+        return;
-+    }
-+
-+    callbacks_.push_back(std::move(callback));
-+}
-+
-+void BangManager::DoStartFileFetch(
-+    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
-+    PrefService& prefs
-+) {
-+    auto request = std::make_unique<network::ResourceRequest>();
-+    request->url = helium::GetServicesBaseURL(prefs).Resolve(kBangsPrefix);
-+
-+    request->load_flags = helium::ShouldFetchBangs(prefs)
-+                            ? net::LOAD_NORMAL
-+                            : net::LOAD_ONLY_FROM_CACHE;
-+
-+    request->credentials_mode = network::mojom::CredentialsMode::kOmit;
-+    request->headers.SetHeader("Accept", "application/json");
-+
-+    url_loader_ = network::SimpleURLLoader::Create(
-+        std::move(request), kCustomizationDocumentNetworkTag);
-+
-+    url_loader_->SetTimeoutDuration(base::Seconds(kFetchTimeoutSeconds));
-+    url_loader_->SetRetryOptions(
-+        kMaxFetchRetries, network::SimpleURLLoader::RETRY_ON_NETWORK_CHANGE);
-+
-+    url_loader_->DownloadToString(
-+        url_loader_factory.get(),
-+        base::BindOnce(&BangManager::OnSimpleLoaderComplete,
-+                       weak_ptr_factory_.GetWeakPtr()),
-+        5e6 /* 5 MB */
-+    );
-+}
-+
-+void BangManager::OnSimpleLoaderComplete(
-+    std::optional<std::string> response_body) {
-+    int response_code = -1;
-+    std::string mime_type;
-+
-+    if (url_loader_->ResponseInfo() && url_loader_->ResponseInfo()->headers) {
-+        response_code = url_loader_->ResponseInfo()->headers->response_code();
-+        url_loader_->ResponseInfo()->headers->GetMimeType(&mime_type);
-+    }
-+
-+    if (response_body && mime_type == "application/json") {
-+        BangManager::LoadManifestFromString(*response_body);
-+    } else {
-+        LOG(ERROR) << "Fetching bangs failed:"
-+                   << " response code = " << response_code;
-+    }
-+
-+    load_pending_ = false;
-+}
-+
-+std::vector<std::string> FilterTriggers(base::ListValue&& list) {
-+    std::vector<std::string> triggers;
-+    triggers.reserve(list.size());
-+
-+    for (auto& value : list) {
-+        if (!value.is_string()) {
-+            continue;
-+        }
-+
-+        triggers.push_back(std::move(value).TakeString());
-+    }
-+
-+    return triggers;
-+}
-+
-+void BangManager::LoadManifestFromString(const std::string& manifest) {
-+    auto parsed = base::JSONReader::ReadAndReturnValueWithError(
-+        manifest,
-+        base::JSON_ALLOW_COMMENTS | base::JSON_ALLOW_TRAILING_COMMAS
-+    );
-+
-+    if (!parsed.has_value()) {
-+        LOG(ERROR) << parsed.error().message;
-+        return;
-+    } else if (!parsed->is_list()) {
-+        LOG(ERROR) << "received invalid bang data - not an array";
-+        return;
-+    }
-+
-+    auto list = std::move(*parsed).TakeList();
-+    bangs_.reserve(list.size());
-+
-+    size_t index = 0;
-+
-+    for (auto& bang : list) {
-+        if (!bang.is_dict()) {
-+            continue;
-+        }
-+
-+        auto dict = std::move(bang).TakeDict();
-+        auto* name = dict.FindString("s");
-+        auto* triggers_ptr = dict.FindList("ts");
-+        auto* url_template = dict.FindString("u");
-+
-+        if (!name || !triggers_ptr || !url_template || triggers_ptr->empty()) {
-+            continue;
-+        }
-+
-+        auto triggers = FilterTriggers(std::move(*triggers_ptr));
-+        auto bang_gurl = GURL(*url_template);
-+
-+        if (!bang_gurl.is_valid() || !bang_gurl.SchemeIsHTTPOrHTTPS()) {
-+            VLOG(2) << "invalid bang url " << *url_template;
-+            continue;
-+        }
-+
-+        auto category = dict.FindString("sc");
-+
-+        for (auto&& trigger : std::move(triggers)) {
-+            if (category) {
-+                category_map_[index] = GetCategoryFromJSONObject(*category);
-+            }
-+
-+            // We need to pass the URL here as-is, because otherwise URLs
-+            // which have the template in the path will have it %-encoded,
-+            // which will break everything.
-+            bangs_.emplace_back(index++, *name, std::move(trigger), *url_template);
-+        }
-+    }
-+
-+    if (!callbacks_.empty()) {
-+        auto callbacks = std::move(callbacks_);
-+        for (auto& cb : callbacks) {
-+            std::move(cb).Run();
-+        }
-+    }
-+}
-+
-+const std::vector<Bang>& BangManager::GetBangs() {
-+    return bangs_;
-+}
-+
-+}  // namespace Bangs
---- /dev/null
-+++ b/components/search_engines/template_url_bang_manager.h
-@@ -0,0 +1,76 @@
-+// Copyright 2025 The Helium Authors
-+// You can use, redistribute, and/or modify this source code under
-+// the terms of the GPL-3.0 license that can be found in the LICENSE file.
-+
-+#ifndef COMPONENTS_SEARCH_ENGINES_TEMPLATE_URL_BANG_MANAGER_H_
-+#define COMPONENTS_SEARCH_ENGINES_TEMPLATE_URL_BANG_MANAGER_H_
-+
-+#include <memory>
-+#include <string>
-+#include <vector>
-+#include <map>
-+
-+#include "base/memory/weak_ptr.h"
-+#include "base/functional/callback.h"
-+#include "components/prefs/pref_service.h"
-+#include "services/network/public/cpp/simple_url_loader.h"
-+#include "services/network/public/cpp/shared_url_loader_factory.h"
-+#include "url/gurl.h"
-+
-+namespace Bangs {
-+    // Template URL where to fetch bangs data from.
-+    static constexpr char kBangsPrefix[] = "/bangs.json";
-+
-+    struct Bang {
-+        size_t id;
-+        std::string name;
-+        std::string bang;
-+        std::string template_url;
-+    };
-+
-+    enum BangCategory {
-+        BANG_CATEGORY_OTHER = 0,
-+        BANG_CATEGORY_AI,
-+    };
-+
-+    class BangManager {
-+    public:
-+        static BangManager* GetInstance();
-+
-+        BangManager() = default;
-+        BangManager(const BangManager&) = delete;
-+        BangManager& operator=(const BangManager&) = delete;
-+
-+        BangCategory GetCategoryForBang(size_t index) const;
-+
-+        void LoadBangs(
-+            scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
-+            PrefService& prefs,
-+            base::OnceClosure callback
-+        );
-+        const std::vector<Bang>& GetBangs();
-+
-+    private:
-+        void DoStartFileFetch(
-+            scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
-+            PrefService& prefs
-+        );
-+        void OnSimpleLoaderComplete(std::optional<std::string> response_body);
-+        void LoadManifestFromString(const std::string& manifest);
-+        BangCategory GetCategoryFromJSONObject(std::string_view sc) const;
-+
-+        // SimpleURLLoader instance.
-+        std::unique_ptr<network::SimpleURLLoader> url_loader_;
-+
-+        std::vector<Bang> bangs_;
-+        bool load_pending_ = false;
-+        std::vector<base::OnceClosure> callbacks_;
-+        std::map<size_t, BangCategory> category_map_;
-+
-+        // Weak factory for callbacks.
-+        base::WeakPtrFactory<BangManager> weak_ptr_factory_{this};
-+    };
-+}
-+
-+#endif  // COMPONENTS_SEARCH_ENGINES_TEMPLATE_URL_BANG_MANAGER_H_
-+
+@@ -1104,6 +1151,7 @@ class TemplateURLService final : public
+   std::unique_ptr<TemplateUrlServiceAndroid> template_url_service_android_;
+ #endif
+ 
++  base::WeakPtrFactory<TemplateURLService> bang_weak_ptr_factory_{this};
+   base::WeakPtrFactory<TemplateURLService> weak_ptr_factory_{this};
+ };
+ 
 --- a/components/omnibox/browser/autocomplete_input.cc
 +++ b/components/omnibox/browser/autocomplete_input.cc
-@@ -753,9 +753,9 @@ bool AutocompleteInput::HasHTTPSScheme(c
+@@ -4,6 +4,7 @@
+ 
+ #include "components/omnibox/browser/autocomplete_input.h"
+ 
++#include <algorithm>
+ #include <optional>
+ #include <string_view>
+ #include <vector>
+@@ -753,9 +754,9 @@ bool AutocompleteInput::HasHTTPSScheme(c
  // static
  AutocompleteInput::FeaturedKeywordMode
  AutocompleteInput::GetFeaturedKeywordMode(std::u16string_view text) {
@@ -582,49 +763,33 @@
      return FeaturedKeywordMode::kPrefix;
    return FeaturedKeywordMode::kFalse;
  }
-@@ -901,6 +901,7 @@ std::u16string AutocompleteInput::SplitK
-     std::u16string_view input,
-     bool trim_leading_whitespace,
-     std::u16string* remaining_input) {
-+  std::u16string_view input_view = input;
-   // Find end of first token.  The AutocompleteController has trimmed leading
-   // whitespace, so we need not skip over that.
-   const size_t first_white(input.find_first_of(base::kWhitespaceUTF16));
-@@ -909,6 +910,39 @@ std::u16string AutocompleteInput::SplitK
+@@ -909,6 +910,31 @@ std::u16string AutocompleteInput::SplitK
      return std::u16string(input);  // Only one token provided.
    }
  
-+  const size_t first_exclamation(input.find_first_of('!'));
-+  if (first_exclamation != std::u16string::npos && first_exclamation != 0) {
-+    bool might_be_bang = input_view.substr(first_exclamation - 1)
-+                                   .find_first_of(base::kWhitespaceUTF16) == 0;
++  const size_t bang_start = input.find(u'!');
++  if (bang_start != std::u16string_view::npos && bang_start > 0 &&
++      base::IsUnicodeWhitespace(input[bang_start - 1])) {
++    const size_t bang_end = std::min(
++        input.find_first_of(base::kWhitespaceUTF16, bang_start), input.size());
++    std::u16string bang(input.substr(bang_start, bang_end - bang_start));
 +
-+    if (might_be_bang) {
-+      auto remaining_str = std::u16string(input_view.substr(0, first_exclamation));
-+      std::u16string_view bang = input_view.substr(first_exclamation);
-+
-+      const size_t space_after(
-+        input_view.find_first_of(base::kWhitespaceUTF16, first_exclamation)
-+      );
-+
-+      if (space_after != std::string::npos) {
-+        bang = bang.substr(0, space_after - first_exclamation);
-+        remaining_str += input_view.substr(space_after + 1);
-+      } else if (remaining_str.size() > 0) {
-+        remaining_str.erase(remaining_str.size() - 1);
++    if (remaining_input != nullptr) {
++      std::u16string remaining(input.substr(0, bang_start));
++      if (bang_end < input.size()) {
++        remaining += input.substr(bang_end + 1);
++      } else {
++        remaining.pop_back();
 +      }
 +
-+      if (remaining_input != nullptr) {
-+        if (trim_leading_whitespace) {
-+          size_t offset = remaining_str.find_first_not_of(base::kWhitespaceUTF16);
-+          remaining_str.erase(0, offset);
-+        }
-+
-+        *remaining_input = std::move(remaining_str);
++      if (trim_leading_whitespace) {
++        remaining.erase(0, remaining.find_first_not_of(base::kWhitespaceUTF16));
 +      }
 +
-+      return std::u16string(bang);
++      *remaining_input = std::move(remaining);
 +    }
++
++    return bang;
 +  }
 +
    // Set |remaining_input| to everything after the first token.
@@ -671,19 +836,28 @@
  size_t TemplateURLData::EstimateMemoryUsage() const {
 --- a/components/search_engines/template_url_data.h
 +++ b/components/search_engines/template_url_data.h
-@@ -277,6 +277,9 @@ struct TemplateURLData {
+@@ -13,6 +13,7 @@
+ #include "base/memory/raw_ptr.h"
+ #include "base/time/time.h"
+ #include "base/values.h"
++#include "components/search_engines/template_url_bang.h"
+ #include "components/search_engines/template_url_id.h"
+ #include "components/search_engines/template_url_starter_pack_data.h"
+ #include "third_party/search_engines_data/resources/definitions/prepopulated_engines.h"
+@@ -277,6 +278,10 @@ struct TemplateURLData {
    // starter_pack_id > 0.
    int starter_pack_id{0};
  
 +  // This TemplateURL is a bang if bang_id > 0.
 +  int bang_id{0};
++  Bangs::BangCategory bang_category = Bangs::BANG_CATEGORY_OTHER;
 +
    friend bool operator==(const TemplateURLData&,
                           const TemplateURLData&) = default;
  
 --- a/components/search_engines/template_url.cc
 +++ b/components/search_engines/template_url.cc
-@@ -1754,6 +1754,8 @@ bool TemplateURL::IsBetterThanConflictin
+@@ -1862,6 +1862,8 @@ bool TemplateURL::IsBetterThanConflictin
                                  : base::Time(),
          // Prefer engines that CANNOT be auto-replaced.
          !engine->safe_for_autoreplace(),
@@ -694,42 +868,19 @@
          // Favor prepopulated engines over other auto-generated engines.
 --- a/components/search_engines/template_url.h
 +++ b/components/search_engines/template_url.h
-@@ -885,6 +885,8 @@ class TemplateURL {
+@@ -893,6 +893,9 @@ class TemplateURL {
             policy_origin() == TemplateURLData::PolicyOrigin::kSearchAggregator;
    }
  
 +  int bang_id() const { return data().bang_id; }
++  Bangs::BangCategory bang_category() const { return data().bang_category; }
 +
    const std::vector<TemplateURLRef>& url_refs() const { return url_refs_; }
    const TemplateURLRef& url_ref() const {
      // Sanity check for https://crbug.com/781703.
---- a/components/helium_services/helium_services_helpers.cc
-+++ b/components/helium_services/helium_services_helpers.cc
-@@ -63,6 +63,11 @@ bool ShouldAccessExtensionService(const
-             prefs.GetBoolean(prefs::kHeliumExtProxyEnabled);
- }
- 
-+bool ShouldFetchBangs(const PrefService& prefs) {
-+    return ShouldAccessServices(prefs) &&
-+            prefs.GetBoolean(prefs::kHeliumBangsEnabled);
-+}
-+
- GURL GetExtensionUpdateURL(const PrefService& prefs) {
-     if (!ShouldAccessExtensionService(prefs)) {
-         return GetDummyURL();
---- a/components/helium_services/helium_services_helpers.h
-+++ b/components/helium_services/helium_services_helpers.h
-@@ -20,6 +20,7 @@ const char kHeliumDummyOrigin[] =
- 
- bool ShouldAccessServices(const PrefService& prefs);
- 
-+COMPONENT_EXPORT(HELIUM) bool ShouldFetchBangs(const PrefService& prefs);
- COMPONENT_EXPORT(HELIUM) bool ShouldAccessExtensionService(const PrefService& prefs);
- COMPONENT_EXPORT(HELIUM) GURL GetServicesBaseURL(const PrefService& prefs);
- COMPONENT_EXPORT(HELIUM) GURL GetDummyURL();
 --- a/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
 +++ b/chrome/browser/ui/webui/settings/settings_localized_strings_provider.cc
-@@ -2574,6 +2574,9 @@ void AddPrivacyStrings(content::WebUIDat
+@@ -2664,6 +2664,9 @@ void AddPrivacyStrings(content::WebUIDat
          IDS_SETTINGS_HELIUM_SERVICES_EXT_PROXY_TOGGLE},
        {"heliumExtProxyToggleDescription",
          IDS_SETTINGS_HELIUM_SERVICES_EXT_PROXY_TOGGLE_DESCRIPTION},
@@ -741,7 +892,7 @@
          IDS_SETTINGS_HELIUM_SERVICES_OVERRIDE_DESCRIPTION},
 --- a/chrome/app/settings_strings.grdp
 +++ b/chrome/app/settings_strings.grdp
-@@ -1615,6 +1615,12 @@
+@@ -1685,6 +1685,12 @@
      <message name="IDS_SETTINGS_HELIUM_SERVICES_EXT_PROXY_TOGGLE_DESCRIPTION" desc="Description of the toggle for enabling/disabling of downloading and proxying extensions">
        When enabled, Helium will proxy extension downloads and updates to protect your privacy. When disabled, downloading and updating extensions will not work.
      </message>
@@ -754,23 +905,9 @@
      <message name="IDS_SETTINGS_HELIUM_SERVICES_OVERRIDE" desc="Text input for overriding the Helium services server">
        Use your own instance of Helium services
      </message>
---- a/chrome/browser/resources/settings/privacy_page/services_page.html
-+++ b/chrome/browser/resources/settings/privacy_page/services_page.html
-@@ -87,6 +87,11 @@
-                 label="$i18n{heliumExtProxyToggle}"
-                 sub-label="$i18n{heliumExtProxyToggleDescription}">
-             </settings-toggle-button>
-+            <settings-toggle-button id="bangToggleButton"
-+                pref="{{prefs.helium.services.bangs}}"
-+                label="$i18n{heliumBangsToggle}"
-+                sub-label="$i18n{heliumBangsToggleDescription}">
-+            </settings-toggle-button>
-         </cr-collapse>
-     </div>
-     </template>
 --- a/chrome/browser/ui/browser_ui_prefs.cc
 +++ b/chrome/browser/ui/browser_ui_prefs.cc
-@@ -229,6 +229,7 @@ void RegisterBrowserUserPrefs(user_prefs
+@@ -233,6 +233,7 @@ void RegisterBrowserUserPrefs(user_prefs
      registry->RegisterIntegerPref(prefs::kHeliumSchemaVersion, 0);
      registry->RegisterBooleanPref(prefs::kHeliumDisableSchemaAlerts, false);
      registry->RegisterBooleanPref(prefs::kHeliumServicesEnabled, true);
@@ -780,7 +917,7 @@
      registry->RegisterBooleanPref(prefs::kHeliumDidOnboarding, false);
 --- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
 +++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
-@@ -453,6 +453,8 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
+@@ -447,6 +447,8 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
        settings_api::PrefType::kBoolean;
    (*s_allowlist)[::prefs::kHeliumExtProxyEnabled] =
        settings_api::PrefType::kBoolean;
@@ -789,21 +926,9 @@
    (*s_allowlist)[::prefs::kHeliumServicesOrigin] =
        settings_api::PrefType::kString;
    (*s_allowlist)[::prefs::kHeliumServicesConsented] =
---- a/components/helium_services/pref_names.h
-+++ b/components/helium_services/pref_names.h
-@@ -30,6 +30,9 @@ inline constexpr char kHeliumDidOnboardi
- inline constexpr char kHeliumExtProxyEnabled[] =
-     "helium.services.ext_proxy";
- 
-+inline constexpr char kHeliumBangsEnabled[] =
-+    "helium.services.bangs";
-+
- }  // namespace prefs
- 
- #endif  // COMPONENTS_HELIUM_SERVICES_PREF_NAMES_H_
 --- a/third_party/metrics_proto/omnibox_event.proto
 +++ b/third_party/metrics_proto/omnibox_event.proto
-@@ -819,6 +819,8 @@ message OmniboxEventProto {
+@@ -827,6 +827,8 @@ message OmniboxEventProto {
                              // or tabbing to it.
      TOOLBELT = 9;           // Select and activate a search shortcuts action
                              // from the omnibox toolbelt.
@@ -814,7 +939,7 @@
    KeywordModeEntryMethod keyword_mode_entry_method = 20;
 --- a/chrome/browser/ui/omnibox/omnibox_edit_model.h
 +++ b/chrome/browser/ui/omnibox/omnibox_edit_model.h
-@@ -342,6 +342,9 @@ class OmniboxEditModel {
+@@ -363,6 +363,9 @@ class OmniboxEditModel {
      return keyword_state == KeywordState::kKeyword;
    }
  
@@ -824,7 +949,7 @@
    // Accepts the current keyword hint as a keyword. `entry_method` indicates how
    // the user entered keyword mode.
    void AcceptKeyword(
-@@ -722,6 +725,10 @@ class OmniboxEditModel {
+@@ -743,6 +746,10 @@ class OmniboxEditModel {
    // triggering is enabled, false otherwise.
    bool AllowKeywordSpaceTriggering() const;
  
@@ -837,7 +962,7 @@
    // - youtube| -> youtube |       (a space was appended to a keyword)
 --- a/chrome/browser/ui/omnibox/omnibox_edit_model.cc
 +++ b/chrome/browser/ui/omnibox/omnibox_edit_model.cc
-@@ -1018,6 +1018,24 @@ void OmniboxEditModel::OpenCurrentSelect
+@@ -1079,6 +1079,24 @@ void OmniboxEditModel::OpenCurrentSelect
    OpenSelection(popup_selection_, timestamp, disposition, via_keyboard);
  }
  
@@ -862,7 +987,7 @@
  void OmniboxEditModel::AcceptKeyword(
      OmniboxEventProto::KeywordModeEntryMethod entry_method) {
    TRACE_EVENT0("omnibox", "OmniboxEditModel::AcceptKeyword");
-@@ -1026,6 +1044,17 @@ void OmniboxEditModel::AcceptKeyword(
+@@ -1087,6 +1105,17 @@ void OmniboxEditModel::AcceptKeyword(
  
    controller_->StopAutocomplete(/*clear_result=*/false);
  
@@ -880,7 +1005,7 @@
    SetKeywordInfo(KeywordState::kKeyword, keyword_, keyword_placeholder_,
                   entry_method);
    if (original_user_text_with_keyword_.empty()) {
-@@ -1068,9 +1097,6 @@ void OmniboxEditModel::AcceptKeyword(
+@@ -1134,9 +1163,6 @@ void OmniboxEditModel::AcceptKeyword(
    }
  
    base::RecordAction(base::UserMetricsAction("AcceptedKeywordHint"));
@@ -890,7 +1015,7 @@
    EmitEnteredKeywordModeHistogram(entry_method, turl, !user_text_.empty());
  }
  
-@@ -3035,6 +3061,21 @@ bool OmniboxEditModel::AllowKeywordSpace
+@@ -2962,6 +2988,21 @@ bool OmniboxEditModel::AllowKeywordSpace
    return GetPrefService()->GetBoolean(omnibox::kKeywordSpaceTriggeringEnabled);
  }
  
@@ -912,7 +1037,7 @@
  bool OmniboxEditModel::ShouldAcceptKeywordAfterInsertingSpaceAtEnd(
      const std::u16string& new_text) {
    // Check if the user has disabled space triggering.
-@@ -3058,16 +3099,20 @@ bool OmniboxEditModel::ShouldAcceptKeywo
+@@ -2985,16 +3026,20 @@ bool OmniboxEditModel::ShouldAcceptKeywo
      return false;
    }
  
@@ -942,7 +1067,7 @@
  
 --- a/chrome/browser/ui/views/omnibox/omnibox_view_views.cc
 +++ b/chrome/browser/ui/views/omnibox/omnibox_view_views.cc
-@@ -2101,6 +2101,7 @@ bool OmniboxViewViews::HandleKeyEvent(vi
+@@ -2264,6 +2264,7 @@ bool OmniboxViewViews::HandleKeyEvent(vi
                shift, control, alt, command);
        if (controller()->IsPopupOpen() && !control) {
          // Normal case of pressing <return> when the popup is open.
@@ -950,3 +1075,85 @@
          controller()->edit_model()->OpenCurrentSelection(event.time_stamp(),
                                                           disposition,
                                                           /*via_keyboard=*/true);
+--- a/chrome/browser/ui/search_engines/template_url_table_model.cc
++++ b/chrome/browser/ui/search_engines/template_url_table_model.cc
+@@ -27,6 +27,9 @@ void TemplateURLTableModel::Reload() {
+       extension_entries;
+   // Keywords that can be made the default first.
+   for (TemplateURL* template_url : urls) {
++    if (template_url->bang_id()) {
++      continue;
++    }
+     if (disabled_starter_pack_ids_.Has(template_url->starter_pack_id())) {
+       continue;
+     }
+@@ -70,8 +73,7 @@ void TemplateURLTableModel::Reload() {
+ TemplateURL* TemplateURLTableModel::GetTemplateURL(size_t index) {
+   // Sanity checks for https://crbug.com/40548229.
+   CHECK_LT(index, entries_.size());
+-  CHECK(std::ranges::contains(template_url_service_->GetTemplateURLs(),
+-                              entries_[index]))
++  CHECK(template_url_service_->ContainsTemplateURL(entries_[index]))
+       << "TemplateURLTableModel is returning a pointer to a TemplateURL "
+          "that has already been freed by TemplateURLService.";
+ 
+--- a/components/search_engines/search_host_to_urls_map.cc
++++ b/components/search_engines/search_host_to_urls_map.cc
+@@ -31,11 +31,19 @@ void SearchHostToURLsMap::Add(TemplateUR
+   DCHECK(template_url);
+   DCHECK_NE(TemplateURL::OMNIBOX_API_EXTENSION, template_url->type());
+ 
+-  const GURL url(template_url->GenerateSearchURL(search_terms_data));
+-  if (!url.is_valid() || !url.has_host())
+-    return;
++  std::string host;
++  if (template_url->bang_id()) {
++    host = template_url->url_ref().GetHost(search_terms_data);
++  }
++  if (host.empty()) {
++    const GURL url(template_url->GenerateSearchURL(search_terms_data));
++    if (!url.is_valid() || !url.has_host()) {
++      return;
++    }
++    host = url.GetHost();
++  }
+ 
+-  host_to_urls_map_[url.GetHost()].insert(template_url);
++  host_to_urls_map_[host].insert(template_url);
+ }
+ 
+ void SearchHostToURLsMap::Remove(const TemplateURL* template_url) {
+--- a/components/omnibox/browser/keyword_provider.cc
++++ b/components/omnibox/browser/keyword_provider.cc
+@@ -46,7 +46,20 @@ class CompareQuality {
+   // always put any exact matches first no matter what, since the code in
+   // Start() assumes this (and it makes sense).
+   bool operator()(const TemplateURL* t_url1, const TemplateURL* t_url2) const {
+-    return t_url1->keyword().length() < t_url2->keyword().length();
++    const std::u16string& keyword1 = t_url1->keyword();
++    const std::u16string& keyword2 = t_url2->keyword();
++    if (keyword1.length() != keyword2.length()) {
++      return keyword1.length() < keyword2.length();
++    }
++
++    // Bangs are created as they're matched, so break ties by keyword rather
++    // than by the order the keywords came in, and between engines with the
++    // same keyword, put first the one GetTemplateURLForKeyword() picks.
++    if (keyword1 != keyword2) {
++      return keyword1 < keyword2;
++    }
++
++    return t_url1->IsBetterThanConflictingEngine(t_url2);
+   }
+ };
+ 
+@@ -224,7 +237,8 @@ void KeywordProvider::Start(const Autoco
+   // relevances and we can just recreate the results synchronously anyway, we
+   // don't bother.
+   TemplateURLService::TemplateURLVector turls;
+-  model_->AddMatchingKeywords(keyword, !remaining_input.empty(), &turls);
++  model_->AddMatchingKeywordsAndBangs(keyword, !remaining_input.empty(),
++                                      &turls);
+ 
+   for (auto i(turls.begin()); i != turls.end();) {
+     const TemplateURL* template_url = *i;

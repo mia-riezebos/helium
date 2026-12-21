@@ -2,29 +2,16 @@
 
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
-@@ -2236,8 +2236,6 @@ source_set("browser") {
-     "//chrome/browser/resource_coordinator",
-     "//chrome/browser/resource_coordinator:impl",
+@@ -2506,8 +2506,6 @@ source_set("browser") {
+     "//chrome/browser/resources:dev_ui_resources",
      "//chrome/browser/resources/accessibility:resources",
+     "//chrome/browser/safe_browsing",
 -    "//chrome/browser/safe_browsing:metrics_collector",
 -    "//chrome/browser/safe_browsing:verdict_cache_manager_factory",
      "//chrome/browser/search_engine_choice",
      "//chrome/browser/search_engine_choice:impl",
-     "//chrome/browser/search_provider_logos",
-@@ -3334,12 +3332,6 @@ source_set("browser") {
-     deps += [ "//chrome/browser/chrome_for_testing" ]
-   }
- 
--  if (!is_android) {
--    deps += [
--      "//chrome/browser/contextual_cueing/internals",
--      "//chrome/browser/safe_browsing/suspicious_site_warnings",
--    ]
--  }
- 
-   # This target intentionally has no sources of its own and no
-   # allow_circular_includes_from; it only aggregates dependencies. Do NOT add
-@@ -3915,8 +3907,6 @@ static_library("test_support") {
+     "//chrome/browser/search_engines",
+@@ -4868,8 +4866,6 @@ source_set("test_support") {
      "//components/reporting/util:status",
      "//components/reporting/util:status_macros",
      "//components/reporting/util:task_runner_context",
@@ -128,13 +115,13 @@
    // Profile this preference is generated for.
 --- a/chrome/browser/download/BUILD.gn
 +++ b/chrome/browser/download/BUILD.gn
-@@ -581,9 +581,6 @@ if (!is_android) {
+@@ -597,9 +597,6 @@ if (!is_android) {
        "//components/infobars/content",
        "//components/lookalikes/core:safety_tips",
        "//components/page_load_metrics/browser:test_support",
 -      "//components/safe_browsing/content/browser:safe_browsing_service",
--      "//components/safe_browsing/content/common:file_type_policies",
--      "//components/safe_browsing/content/common:file_type_policies_test_support",
+-      "//components/safe_browsing/content/common/file_type_policies",
+-      "//components/safe_browsing/content/common/file_type_policies:file_type_policies_test_support",
        "//components/services/quarantine:test_support",
        "//content/public/browser",
        "//content/test:test_support",
@@ -165,7 +152,7 @@
        // Launch a HaTS survey. Note this needs to come before the command is
 --- a/chrome/browser/download/chrome_download_manager_delegate.cc
 +++ b/chrome/browser/download/chrome_download_manager_delegate.cc
-@@ -190,7 +190,6 @@ using content::DownloadManager;
+@@ -194,7 +194,6 @@ using content::DownloadManager;
  using download::DownloadItem;
  using download::DownloadPathReservationTracker;
  using download::PathValidationResult;
@@ -173,7 +160,15 @@
  using ConnectionType = net::NetworkChangeNotifier::ConnectionType;
  
  #if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-@@ -2262,7 +2261,6 @@ void ChromeDownloadManagerDelegate::OnDo
+@@ -344,6 +343,7 @@ void CheckDownloadUrlDone(
+ 
+ // Returns true if the danger type is either FORCE_SAVE_TO_ONEDRIVE or
+ // FORCE_SAVE_TO_GDrive.
++[[maybe_unused]]
+ bool IsForceSaveToCloud(download::DownloadDangerType danger_type) {
+   return danger_type == download::DOWNLOAD_DANGER_TYPE_FORCE_SAVE_TO_ONEDRIVE ||
+          danger_type == download::DOWNLOAD_DANGER_TYPE_FORCE_SAVE_TO_GDRIVE;
+@@ -2349,7 +2349,6 @@ void ChromeDownloadManagerDelegate::OnDo
      DownloadItemModel model(item);
      model.DetermineAndSetShouldPreferOpeningInBrowser(
          target_info.target_path, target_info.is_filetype_handled_safely);
@@ -181,7 +176,7 @@
    }
    if (ShouldBlockFile(item, target_info.danger_type)) {
      MaybeReportDangerousDownloadBlocked(
-@@ -2343,50 +2341,20 @@ bool ChromeDownloadManagerDelegate::IsOp
+@@ -2430,50 +2429,20 @@ bool ChromeDownloadManagerDelegate::IsOp
  bool ChromeDownloadManagerDelegate::ShouldBlockFile(
      download::DownloadItem* item,
      download::DownloadDangerType danger_type) const {
@@ -238,7 +233,7 @@
                   << static_cast<int>(download_restriction);
 --- a/chrome/browser/download/download_target_determiner.cc
 +++ b/chrome/browser/download/download_target_determiner.cc
-@@ -1353,14 +1353,7 @@ base::FilePath DownloadTargetDeterminer:
+@@ -1444,14 +1444,7 @@ base::FilePath DownloadTargetDeterminer:
  
  std::optional<base::Time>
  DownloadTargetDeterminer::GetLastDownloadBypassTimestamp() const {
@@ -264,7 +259,7 @@
  #include "content/public/browser/download_item_utils.h"
  
  namespace {
-@@ -106,17 +105,6 @@ std::string ElapsedTimeToSecondsString(b
+@@ -106,22 +105,12 @@ std::string ElapsedTimeToSecondsString(b
    return base::NumberToString(elapsed_time.InSeconds());
  }
  
@@ -282,7 +277,13 @@
  
  // Produces a string consisting of comma-separated action events, each of which
  // consists of the surface, action, and relative timestamp (ms) separated by
-@@ -243,49 +231,21 @@ DownloadWarningHatsProductSpecificData::
+ // colons. The first SHOWN event is included, and is the basis of all
+ // timestamps, however subsequent SHOWN events are not included.
++[[maybe_unused]]
+ std::string SerializeWarningActionEvents(
+     DownloadItemWarningData::WarningSurface warning_first_shown_surface,
+     const std::vector<DownloadItemWarningData::WarningActionEvent>& events) {
+@@ -243,49 +232,17 @@ DownloadWarningHatsProductSpecificData::
      return psd;
    }
  
@@ -312,10 +313,10 @@
      psd.string_data_.insert({Fields::kFilename, kNotLoggedNoSafeBrowsing});
 -  }
  
-   // Interaction details logged only for ESB users.
-   std::optional<DownloadItemWarningData::WarningSurface>
-       warning_first_shown_surface =
-           DownloadItemWarningData::WarningFirstShownSurface(download_item);
+-  // Interaction details logged only for ESB users.
+-  std::optional<DownloadItemWarningData::WarningSurface>
+-      warning_first_shown_surface =
+-          DownloadItemWarningData::WarningFirstShownSurface(download_item);
 -  if (warning_first_shown_surface &&
 -      safe_browsing::IsEnhancedProtectionEnabled(*profile->GetPrefs())) {
 -    std::vector<DownloadItemWarningData::WarningActionEvent>
@@ -332,7 +333,7 @@
  
    return psd;
  }
-@@ -477,40 +437,7 @@ bool CanShowDownloadWarningHatsSurvey(do
+@@ -477,40 +434,7 @@ bool CanShowDownloadWarningHatsSurvey(do
  
  std::optional<std::string> MaybeGetDownloadWarningHatsTrigger(
      DownloadWarningHatsType survey_type) {
@@ -375,25 +376,25 @@
  base::TimeDelta GetIgnoreDownloadBubbleWarningDelay() {
 --- a/chrome/browser/enterprise/BUILD.gn
 +++ b/chrome/browser/enterprise/BUILD.gn
-@@ -425,7 +425,6 @@ source_set("impl") {
-     "data_protection/data_protection_navigation_observer.cc",
+@@ -438,7 +438,6 @@ source_set("impl") {
      "data_protection/data_protection_page_user_data.cc",
      "data_protection/data_protection_url_lookup_service_factory.cc",
+     "data_protection/data_protection_utils.cc",
 -    "data_protection/view_source_navigation_throttle.cc",
      "encryption/cache_encryption_provider_impl.cc",
      "identifiers/profile_id_delegate_impl.cc",
      "identifiers/profile_id_service_factory.cc",
 --- a/chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.cc
 +++ b/chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.cc
-@@ -39,8 +39,6 @@
+@@ -37,8 +37,6 @@
+ #include "chrome/browser/policy/dm_token_utils.h"
  #include "chrome/browser/profiles/profile.h"
- #include "chrome/browser/safe_browsing/chrome_enterprise_url_lookup_service_factory.h"
  #include "chrome/browser/safe_browsing/cloud_content_scanning/deep_scanning_utils.h"
 -#include "chrome/browser/safe_browsing/cloud_content_scanning/file_analysis_request.h"
 -#include "chrome/browser/safe_browsing/download_protection/check_client_download_request.h"
- #include "chrome/browser/safe_browsing/safe_browsing_navigation_observer_manager_factory.h"
+ #include "chrome/browser/safe_browsing/navigation_observer/safe_browsing_navigation_observer_manager_factory.h"
+ #include "chrome/browser/safe_browsing/realtime/chrome_enterprise_url_lookup_service_factory.h"
  #include "chrome/browser/signin/identity_manager_factory.h"
- #include "chrome/grit/generated_resources.h"
 --- a/chrome/browser/enterprise/connectors/analysis/content_analysis_downloads_delegate.cc
 +++ b/chrome/browser/enterprise/connectors/analysis/content_analysis_downloads_delegate.cc
 @@ -129,7 +129,7 @@ ContentAnalysisDownloadsDelegate::GetCus
@@ -476,7 +477,7 @@
    signals.Set(device_signals::names::kBuiltInDnsClientEnabled,
 --- a/chrome/browser/enterprise/connectors/referrer_cache_utils.cc
 +++ b/chrome/browser/enterprise/connectors/referrer_cache_utils.cc
-@@ -44,14 +44,6 @@ safe_browsing::ReferrerChain GetSafeBrow
+@@ -46,14 +46,6 @@ safe_browsing::ReferrerChain GetSafeBrow
      const GURL& url,
      content::WebContents& web_contents) {
    safe_browsing::ReferrerChain referrers;
@@ -493,50 +494,26 @@
  
 --- a/chrome/browser/enterprise/connectors/reporting/realtime_reporting_client.cc
 +++ b/chrome/browser/enterprise/connectors/reporting/realtime_reporting_client.cc
-@@ -242,20 +242,7 @@ void RealtimeReportingClient::SetProfile
+@@ -250,18 +250,7 @@ void RealtimeReportingClient::SetProfile
  }
  
  std::string RealtimeReportingClient::GetProfileUserName() {
 -  if (!username_.empty()) {
 -    return username_;
 -  }
--  username_ =
--      identity_manager_ ? GetProfileEmail(identity_manager_) : std::string();
+-  username_ = GetProfileEmail(Profile::FromBrowserContext(context_));
 -
--#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
--  if (username_.empty()) {
--    username_ = Profile::FromBrowserContext(context_)->GetPrefs()->GetString(
--        enterprise_signin::prefs::kProfileUserEmail);
+-  if (username_.empty() && identity_manager_for_testing_) {
+-    username_ = identity_manager_for_testing_
+-                    ->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin)
+-                    .email;
 -  }
--#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 -
 -  return username_;
 +  return std::string();
  }
  
  std::string RealtimeReportingClient::GetProfileIdentifier() {
---- a/chrome/browser/enterprise/connectors/reporting/telomere_reporting_context.cc
-+++ b/chrome/browser/enterprise/connectors/reporting/telomere_reporting_context.cc
-@@ -178,19 +178,6 @@ TelomereReportingContext* TelomereReport
- }
- 
- RealtimeReportingClient* TelomereReportingContext::GetReportingClient() const {
--  for (auto& it : active_profiles_) {
--    Profile* profile = it.second;
--    RealtimeReportingClient* reporting_client =
--        RealtimeReportingClientFactory::GetForProfile(profile);
--    if (!reporting_client) {
--      continue;
--    }
--    std::optional<ReportingSettings> settings =
--        reporting_client->GetReportingSettings();
--    if (settings.has_value() && !settings->per_profile) {
--      return reporting_client;
--    }
--  }
-   return nullptr;
- }
- 
 --- a/chrome/browser/enterprise/data_controls/chrome_clipboard_context.cc
 +++ b/chrome/browser/enterprise/data_controls/chrome_clipboard_context.cc
 @@ -213,16 +213,7 @@ std::string ChromeClipboardContext::sour
@@ -558,7 +535,7 @@
  }  // namespace data_controls
 --- a/chrome/browser/enterprise/data_protection/BUILD.gn
 +++ b/chrome/browser/enterprise/data_protection/BUILD.gn
-@@ -45,11 +45,6 @@ source_set("unit_tests") {
+@@ -48,11 +48,6 @@ source_set("unit_tests") {
      "//ui/base/clipboard:clipboard_test_support",
    ]
  
@@ -572,7 +549,7 @@
      sources += [ "print_utils_unittest.cc" ]
 --- a/chrome/browser/enterprise/data_protection/data_protection_navigation_observer.cc
 +++ b/chrome/browser/enterprise/data_protection/data_protection_navigation_observer.cc
-@@ -239,9 +239,7 @@ void LogVerdictSource(
+@@ -247,9 +247,7 @@ void LogVerdictSource(
  
  bool IsScreenshotAllowedByDataControls(content::BrowserContext* context,
                                         const GURL& url) {
@@ -628,6 +605,17 @@
  }
  
  void BrowserLaunchEventUploaderDesktop::OnProfileManagerDestroying() {
+--- a/chrome/browser/enterprise/reporting/cloud_profile_reporting_service_factory.cc
++++ b/chrome/browser/enterprise/reporting/cloud_profile_reporting_service_factory.cc
+@@ -56,8 +56,6 @@ CloudProfileReportingServiceFactory::Clo
+   DependsOn(policy::ManagementServiceFactory::GetInstance());
+   DependsOn(enterprise::ProfileIdServiceFactory::GetInstance());
+   DependsOn(IdentityManagerFactory::GetInstance());
+-  DependsOn(
+-      enterprise_connectors::RealtimeReportingClientFactory::GetInstance());
+   // Depends on this service because
+   // `CloudProfileReportingService.profile_request_generator_` has a dependency
+   // on it.
 --- a/chrome/browser/enterprise/reporting/realtime_event_upload_helper.cc
 +++ b/chrome/browser/enterprise/reporting/realtime_event_upload_helper.cc
 @@ -88,32 +88,6 @@ std::optional<std::string> RealtimeEvent
@@ -707,7 +695,7 @@
    bool site_isolation_enabled;
 --- a/chrome/browser/enterprise/signals/profile_signals_collector.cc
 +++ b/chrome/browser/enterprise/signals/profile_signals_collector.cc
-@@ -78,12 +78,8 @@ void ProfileSignalsCollector::GetProfile
+@@ -89,14 +89,10 @@ void ProfileSignalsCollector::GetProfile
    signal_response.chrome_remote_desktop_app_blocked =
        device_signals::GetChromeRemoteDesktopAppBlocked(
            policy_blocklist_service_);
@@ -715,6 +703,8 @@
 -      device_signals::GetPasswordProtectionWarningTrigger(profile_prefs_);
    signal_response.profile_enrollment_domain =
        device_signals::TryGetEnrollmentDomain(policy_manager_);
+   signal_response.profile_affiliation_ids =
+       base::ToVector(profile_policy_connector_->user_affiliation_ids());
 -  signal_response.safe_browsing_protection_level =
 -      device_signals::GetSafeBrowsingProtectionLevel(profile_prefs_);
    signal_response.site_isolation_enabled =
@@ -722,7 +712,7 @@
    signal_response.profile_id = profile_id_service_->GetProfileId();
 --- a/chrome/browser/extensions/BUILD.gn
 +++ b/chrome/browser/extensions/BUILD.gn
-@@ -388,8 +388,6 @@ source_set("extensions") {
+@@ -395,8 +395,6 @@ source_set("extensions") {
      "menu_manager_factory.h",
      "navigation_extension_enabler.cc",
      "navigation_extension_enabler.h",
@@ -731,6 +721,14 @@
      "open_tab_helper.cc",
      "open_tab_helper.h",
      "pack_extension_job.cc",
+@@ -1056,7 +1054,6 @@ source_set("extensions") {
+       "//components/resources",
+       "//components/safe_browsing:buildflags",
+       "//components/safe_browsing/content/browser/web_ui",
+-      "//components/safe_browsing/content/common/proto:download_file_types_proto",
+       "//components/safe_browsing/core/common/proto:csd_proto",
+       "//components/search_engines",
+       "//components/services/unzip/public/cpp",
 --- a/chrome/browser/extensions/api/downloads/downloads_api.cc
 +++ b/chrome/browser/extensions/api/downloads/downloads_api.cc
 @@ -60,7 +60,6 @@
@@ -741,7 +739,7 @@
  #include "components/web_modal/web_contents_modal_dialog_manager.h"
  #include "content/public/browser/browser_thread.h"
  #include "content/public/browser/render_frame_host.h"
-@@ -1082,21 +1081,6 @@ bool IsDownloadDeltaField(const std::str
+@@ -1083,21 +1082,6 @@ bool IsDownloadDeltaField(const std::str
  // dangerous download.
  // NOTE: Android does not support the TrustSafetySentimentService.
  void MaybeTriggerTrustSafetySentimentSurvey(Profile* profile, bool accept) {
@@ -798,7 +796,7 @@
        profile_, ContentSettingsType::NOTIFICATIONS);
 --- a/chrome/browser/extensions/api/settings_private/prefs_util.cc
 +++ b/chrome/browser/extensions/api/settings_private/prefs_util.cc
-@@ -480,8 +480,6 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
+@@ -476,8 +476,6 @@ const PrefsUtil::TypedPrefMap& PrefsUtil
        settings_api::PrefType::kNumber;
    (*s_allowlist)[::prefs::kHttpsFirstModeBundleToastQueued] =
        settings_api::PrefType::kBoolean;
@@ -840,7 +838,15 @@
  }  // namespace extensions
 --- a/chrome/browser/extensions/extension_safety_check_utils.cc
 +++ b/chrome/browser/extensions/extension_safety_check_utils.cc
-@@ -266,9 +266,6 @@ developer::SafetyCheckWarningReason GetS
+@@ -109,6 +109,7 @@ bool SafetyCheckShouldShowNoPrivacyPract
+ 
+ // Returns true if the Safety Check should display a no off-store extension
+ // warning.
++[[maybe_unused]]
+ bool SafetyCheckShouldShowOffstoreExtension(
+     const Extension& extension,
+     Profile* profile,
+@@ -266,9 +267,6 @@ developer::SafetyCheckWarningReason GetS
        top_warning_reason =
            developer::SafetyCheckWarningReason::kNoPrivacyPractice;
  
@@ -852,7 +858,7 @@
  
 --- a/chrome/browser/extensions/extension_service.cc
 +++ b/chrome/browser/extensions/extension_service.cc
-@@ -52,7 +52,6 @@
+@@ -51,7 +51,6 @@
  #include "chrome/browser/extensions/external_provider_manager.h"
  #include "chrome/browser/extensions/install_verifier_factory.h"
  #include "chrome/browser/extensions/installed_loader.h"
@@ -860,7 +866,7 @@
  #include "chrome/browser/extensions/profile_util.h"
  #include "chrome/browser/extensions/sync/extension_sync_service.h"
  #include "chrome/browser/extensions/updater/chrome_extension_downloader_factory.h"
-@@ -226,9 +225,6 @@ ExtensionService::ExtensionService(
+@@ -225,9 +224,6 @@ ExtensionService::ExtensionService(
        extension_telemetry_service_verdict_handler_(extension_prefs,
                                                     registry_,
                                                     extension_registrar_),
@@ -870,7 +876,7 @@
        force_installed_tracker_(registry_, profile_),
        force_installed_metrics_(registry_, profile_, &force_installed_tracker_),
        corrupted_extension_reinstaller_(
-@@ -424,11 +420,6 @@ void ExtensionService::LoadExtensionsFro
+@@ -428,11 +424,6 @@ void ExtensionService::LoadExtensionsFro
          << "--load-extension is not allowed in Google Chrome, ignoring.";
      return;
  #else   // BUILDFLAG(GOOGLE_CHROME_BRANDING) && !BUILDFLAG(IS_CHROMEOS)
@@ -882,14 +888,14 @@
      if (ShouldBlockCommandLineExtension(*profile_)) {
        // TODO(crbug.com/401529219): Deprecate this restriction once
        // --load-extension removal on Chrome builds is fully launched.
-@@ -484,17 +475,6 @@ void ExtensionService::LoadSigninProfile
+@@ -489,17 +480,6 @@ void ExtensionService::LoadSigninProfile
  }
  #endif
  
 -void ExtensionService::PerformActionBasedOnOmahaAttributes(
 -    const std::string& extension_id,
 -    const base::DictValue& attributes) {
--  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+-  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
 -  omaha_attributes_handler_.PerformActionBasedOnOmahaAttributes(extension_id,
 -                                                                attributes);
 -  allowlist_->PerformActionBasedOnOmahaAttributes(extension_id, attributes);
@@ -899,7 +905,7 @@
 -
  void ExtensionService::PerformActionBasedOnExtensionTelemetryServiceVerdicts(
      const Blocklist::BlocklistStateMap& blocklist_state_map) {
-   DCHECK_CURRENTLY_ON(BrowserThread::UI);
+   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
 --- a/chrome/browser/extensions/extension_service.h
 +++ b/chrome/browser/extensions/extension_service.h
 @@ -24,7 +24,6 @@
@@ -910,7 +916,7 @@
  #include "chrome/browser/extensions/safe_browsing_verdict_handler.h"
  #include "chrome/browser/policy/cloud/extension_install_policy_service.h"
  #include "chrome/browser/profiles/profile_manager_observer.h"
-@@ -170,10 +169,6 @@ class ExtensionService : public Extensio
+@@ -169,10 +168,6 @@ class ExtensionService : public Extensio
    // KeyedService two-phase shutdown.
    void Shutdown();
  
@@ -921,7 +927,7 @@
    // Performs action based on verdicts received from the Extension Telemetry
    // server. Currently, these verdicts are limited to off-store extensions.
    void PerformActionBasedOnExtensionTelemetryServiceVerdicts(
-@@ -390,8 +385,6 @@ class ExtensionService : public Extensio
+@@ -386,8 +381,6 @@ class ExtensionService : public Extensio
    ExtensionTelemetryServiceVerdictHandler
        extension_telemetry_service_verdict_handler_;
  
@@ -983,18 +989,10 @@
    }
 --- a/chrome/browser/feedback/BUILD.gn
 +++ b/chrome/browser/feedback/BUILD.gn
-@@ -142,7 +142,6 @@ source_set("feedback_impl") {
-       "//components/device_event_log",
-       "//components/feedback",
-       "//components/performance_manager",
--      "//components/safe_browsing/content/browser:client_side_detection",
-       "//components/supervised_user/core/browser",
-       "//components/tabs:public",
-       "//extensions/browser",
-@@ -280,7 +279,6 @@ if (!is_android) {
+@@ -297,7 +297,6 @@ if (!is_android) {
+       "//base",
        "//chrome/browser/ui/toolbar",
        "//chrome/test:test_support",
-       "//chrome/test:test_support_ui",
 -      "//components/safe_browsing/content/browser:client_side_detection",
        "//content/test:test_support",
        "//testing/gtest",
@@ -1031,7 +1029,7 @@
             base::BindOnce(&ScreenshotTaker::OnGotScreenshot,
 --- a/chrome/browser/feedback/report_unsafe_site_dialog_views.cc
 +++ b/chrome/browser/feedback/report_unsafe_site_dialog_views.cc
-@@ -24,7 +24,6 @@
+@@ -23,7 +23,6 @@
  #include "chrome/common/webui_url_constants.h"
  #include "chrome/grit/branded_strings.h"
  #include "components/prefs/pref_service.h"
@@ -1039,13 +1037,12 @@
  #include "components/tabs/public/tab_interface.h"
  #include "content/public/browser/web_contents.h"
  #include "ui/base/interaction/element_identifier.h"
-@@ -74,10 +73,7 @@ DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(Re
+@@ -73,9 +72,7 @@ DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(Re
  
  // static
  bool ReportUnsafeSiteDialog::IsEnabled(const Profile& profile) {
 -  const PrefService* prefs = profile.GetPrefs();
--  return base::FeatureList::IsEnabled(features::kReportUnsafeSite) &&
--         !profile.IsOffTheRecord() && chrome::CanShowFeedback(&profile) &&
+-  return !profile.IsOffTheRecord() && chrome::CanSubmitFeedback(&profile) &&
 -         safe_browsing::IsSafeBrowsingEnabled(*prefs);
 +  return false;
  }
@@ -1053,18 +1050,19 @@
  // static
 --- a/chrome/browser/glic/host/glic_web_client_handler.cc
 +++ b/chrome/browser/glic/host/glic_web_client_handler.cc
-@@ -87,7 +87,6 @@
+@@ -91,7 +91,6 @@
  #include "components/prefs/pref_change_registrar.h"
  #include "components/prefs/pref_service.h"
- #include "components/safe_browsing/content/browser/ui_manager.h"
+ #include "components/safe_browsing/content/browser/interstitials/ui_manager.h"
 -#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
  #include "components/security_interstitials/core/unsafe_resource.h"
- #include "content/public/browser/devtools_agent_host.h"
- #include "content/public/browser/render_frame_host.h"
-@@ -1286,102 +1285,6 @@ class GlicWebClientHandler
+ #include "components/send_tab_to_self/send_tab_to_self_model.h"
+ #include "components/send_tab_to_self/send_tab_to_self_sync_service.h"
+@@ -1432,103 +1431,6 @@ class GlicWebClientHandler
    void ProcessCounterAbuseVerdict(
        int32_t tab_id,
        mojom::CounterAbuseVerdictPtr verdict) override {
+-    LogApiRequest(GlicHostApiRequestId::kProcessCounterAbuseVerdict);
 -    if (!base::FeatureList::IsEnabled(
 -            features::kGlicProcessCounterAbuseVerdict)) {
 -      return;
@@ -1073,14 +1071,14 @@
 -      return;
 -    }
 -    if (!verdict || !verdict->sb_verdict_result) {
--      base::UmaHistogramEnumeration(
--          "Glic.Api.ProcessCounterAbuseVerdict.Result",
+-      metric_reporter_.RecordEnumeration(
+-          "Api.ProcessCounterAbuseVerdict.Result",
 -          GlicProcessCounterAbuseVerdictResult::kInvalidVerdict);
 -      return;
 -    }
 -    if (!verdict->sb_verdict_result->show_interstitial) {
--      base::UmaHistogramEnumeration(
--          "Glic.Api.ProcessCounterAbuseVerdict.Result",
+-      metric_reporter_.RecordEnumeration(
+-          "Api.ProcessCounterAbuseVerdict.Result",
 -          GlicProcessCounterAbuseVerdictResult::kNoInterstitialRequested);
 -      return;
 -    }
@@ -1095,8 +1093,8 @@
 -    }
 -    GURL active_url = contents->GetVisibleURL();
 -    if (GURL(verdict->sb_verdict_result->url) != active_url) {
--      base::UmaHistogramEnumeration(
--          "Glic.Api.ProcessCounterAbuseVerdict.Result",
+-      metric_reporter_.RecordEnumeration(
+-          "Api.ProcessCounterAbuseVerdict.Result",
 -          GlicProcessCounterAbuseVerdictResult::kUrlMismatch);
 -      return;
 -    }
@@ -1125,8 +1123,8 @@
 -              safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_UNWANTED;
 -          break;
 -        default:
--          base::UmaHistogramEnumeration(
--              "Glic.Api.ProcessCounterAbuseVerdict.Result",
+-          metric_reporter_.RecordEnumeration(
+-              "Api.ProcessCounterAbuseVerdict.Result",
 -              GlicProcessCounterAbuseVerdictResult::kUnsupportedThreatType);
 -          return;
 -      }
@@ -1147,16 +1145,16 @@
 -              resource.threat_type, resource.threat_source) ||
 -          safe_browsing::IsURLAllowlistedByPolicy(resource.url,
 -                                                  *pref_service_)) {
--        base::UmaHistogramEnumeration(
--            "Glic.Api.ProcessCounterAbuseVerdict.Result",
+-        metric_reporter_.RecordEnumeration(
+-            "Api.ProcessCounterAbuseVerdict.Result",
 -            GlicProcessCounterAbuseVerdictResult::
 -                kInterstitialSkippedAllowlist);
 -      } else {
--        base::UmaHistogramEnumeration(
--            "Glic.Api.ProcessCounterAbuseVerdict.Result",
+-        metric_reporter_.RecordEnumeration(
+-            "Api.ProcessCounterAbuseVerdict.Result",
 -            GlicProcessCounterAbuseVerdictResult::kSuccess);
--        base::UmaHistogramEnumeration(
--            "Glic.Api.ProcessCounterAbuseVerdict.ThreatType",
+-        metric_reporter_.RecordEnumeration(
+-            "Api.ProcessCounterAbuseVerdict.ThreatType",
 -            verdict->sb_verdict_result->threat_type);
 -        ui_manager->DisplayBlockingPage(resource);
 -      }
@@ -1166,7 +1164,7 @@
    void OnOptinImpression() override {
 --- a/chrome/browser/lifetime/smart_restart_policy.cc
 +++ b/chrome/browser/lifetime/smart_restart_policy.cc
-@@ -15,7 +15,6 @@
+@@ -17,7 +17,6 @@
  #include "chrome/common/chrome_features.h"
  #include "chrome/common/pref_names.h"
  #include "components/prefs/pref_service.h"
@@ -1176,7 +1174,7 @@
  #include "chrome/browser/app_controller_mac.h"
 --- a/chrome/browser/metrics/chrome_metrics_service_client.cc
 +++ b/chrome/browser/metrics/chrome_metrics_service_client.cc
-@@ -888,13 +888,6 @@ void ChromeMetricsServiceClient::Registe
+@@ -912,13 +912,6 @@ void ChromeMetricsServiceClient::Registe
    metrics_service_->RegisterMetricsProvider(MakeDemographicMetricsProvider(
        metrics::MetricsLogUploader::MetricServiceType::UMA));
  
@@ -1192,7 +1190,7 @@
    metrics_service_->RegisterMetricsProvider(
 --- a/chrome/browser/notifications/platform_notification_service_impl.cc
 +++ b/chrome/browser/notifications/platform_notification_service_impl.cc
-@@ -770,68 +770,8 @@ void PlatformNotificationServiceImpl::
+@@ -772,68 +772,8 @@ void PlatformNotificationServiceImpl::
          std::unique_ptr<PersistentNotificationMetadata> persistent_metadata,
          bool should_show_warning,
          std::optional<std::string> serialized_content_detection_metadata) {
@@ -1263,7 +1261,7 @@
  void PlatformNotificationServiceImpl::LogPersistentNotificationShownMetrics(
 --- a/chrome/browser/permissions/permission_revocation_request.cc
 +++ b/chrome/browser/permissions/permission_revocation_request.cc
-@@ -214,36 +214,6 @@ void PermissionRevocationRequest::OnSite
+@@ -214,37 +214,6 @@ void PermissionRevocationRequest::OnSite
          base::TimeTicks::Now() - crowd_deny_request_start_time_.value();
    }
  
@@ -1281,7 +1279,8 @@
 -      default:
 -        should_revoke_permission = false;
 -    }
--    DCHECK(g_browser_process->safe_browsing_service());
+-    CHECK(g_browser_process->safe_browsing_service(),
+-          base::NotFatalUntil::M162);
 -    if (should_revoke_permission &&
 -        g_browser_process->safe_browsing_service()) {
 -      safe_browsing::V5GetHashProtocolManager* v5_manager =
@@ -1302,14 +1301,14 @@
  
 --- a/chrome/browser/permissions/prediction_service/contextual_notification_permission_ui_selector.cc
 +++ b/chrome/browser/permissions/prediction_service/contextual_notification_permission_ui_selector.cc
-@@ -16,7 +16,6 @@
- #include "chrome/browser/browser_process.h"
+@@ -17,7 +17,6 @@
  #include "chrome/browser/permissions/quiet_notification_permission_ui_config.h"
  #include "chrome/browser/permissions/quiet_notification_permission_ui_state.h"
+ #include "chrome/browser/safe_browsing/db/v5_get_hash_protocol_manager_factory.h"
 -#include "chrome/browser/safe_browsing/safe_browsing_service.h"
- #include "chrome/browser/safe_browsing/v5_get_hash_protocol_manager_factory.h"
  #include "chrome/common/chrome_features.h"
  #include "components/permissions/permission_request.h"
+ #include "components/permissions/request_type.h"
 @@ -163,9 +162,6 @@ void ContextualNotificationPermissionUiS
  }
  
@@ -1336,8 +1335,8 @@
 +    Notify(decision.value());
    }
 -
--  DCHECK(!safe_browsing_request_);
--  DCHECK(g_browser_process->safe_browsing_service());
+-  CHECK(!safe_browsing_request_, base::NotFatalUntil::M162);
+-  CHECK(g_browser_process->safe_browsing_service(), base::NotFatalUntil::M162);
 -
 -  // It is fine to use base::Unretained() here, as |safe_browsing_request_|
 -  // guarantees not to fire the callback after its destruction.
@@ -1424,7 +1423,7 @@
    return PredictionSource::kNoCpssModel;
 --- a/chrome/browser/policy/configuration_policy_handler_list_factory.cc
 +++ b/chrome/browser/policy/configuration_policy_handler_list_factory.cc
-@@ -2677,8 +2677,6 @@ std::unique_ptr<ConfigurationPolicyHandl
+@@ -2686,8 +2686,6 @@ std::unique_ptr<ConfigurationPolicyHandl
    handlers->AddHandler(
        std::make_unique<bookmarks::ManagedBookmarksPolicyHandler>(
            chrome_schema));
@@ -1435,25 +1434,25 @@
        std::make_unique<URLAllowlistPolicyHandler>(key::kURLAllowlist));
 --- a/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
 +++ b/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
-@@ -967,7 +967,6 @@ void ChromeBrowserMainExtraPartsProfiles
+@@ -966,7 +966,6 @@ void ChromeBrowserMainExtraPartsProfiles
  #endif
  #if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID) || \
      BUILDFLAG(FULL_SAFE_BROWSING)
 -  enterprise_connectors::BrowserCrashEventRouterFactory::GetInstance();
  #endif
    enterprise_connectors::ConnectorsServiceFactory::GetInstance();
- #if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || \
-@@ -987,7 +986,6 @@ void ChromeBrowserMainExtraPartsProfiles
+   enterprise_connectors::DeviceTrustConnectorServiceFactory::GetInstance();
+@@ -983,7 +982,6 @@ void ChromeBrowserMainExtraPartsProfiles
  #endif
  #if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID) || \
      BUILDFLAG(FULL_SAFE_BROWSING)
 -  enterprise_connectors::ReportingEventRouterFactory::GetInstance();
  #endif
- #if BUILDFLAG(ENTERPRISE_TELOMERE_REPORTING)
-   if (base::FeatureList::IsEnabled(enterprise_connectors::kTelomereReporting)) {
+   if (enterprise_custom_headers::IsHttpHeaderInjectionEnabled()) {
+     enterprise_custom_headers::HttpHeaderInjectionServiceFactory::GetInstance();
 --- a/chrome/browser/resources/settings/privacy_page/privacy_page_index.ts
 +++ b/chrome/browser/resources/settings/privacy_page/privacy_page_index.ts
-@@ -148,7 +148,7 @@ export class SettingsPrivacyPageIndexEle
+@@ -144,7 +144,7 @@ export class SettingsPrivacyPageIndexEle
        enableSafeBrowsingSubresourceFilter_: {
          type: Boolean,
          value: () => {
@@ -1465,31 +1464,29 @@
 --- a/chrome/browser/safe_browsing/BUILD.gn
 +++ b/chrome/browser/safe_browsing/BUILD.gn
 @@ -112,7 +112,6 @@ static_library("safe_browsing") {
-   }
+   deps = []
  
    if (enable_extensions) {
 -    deps += [ "//chrome/browser/ui/web_applications" ]
  
      if (is_chromeos) {
        deps += [ "//chromeos/ash/components/system" ]
-@@ -138,16 +137,6 @@ static_library("safe_browsing") {
-         [ "//chrome/browser/ui/android/safe_browsing:safe_browsing" ]
-   }
- 
--  if (!is_android) {
+@@ -146,14 +145,6 @@ static_library("safe_browsing") {
+       "//chrome/browser/ui:scoped_tabbed_browser_displayer",
+       "//chrome/browser/ui/views/frame:browser_view_header",
+     ]
 -    public += [
--      "generated_safe_browsing_pref.h",
 -      "generated_security_settings_bundle_pref.h",
+-      "settings/generated_safe_browsing_pref.h",
 -    ]
 -    sources += [
--      "generated_safe_browsing_pref.cc",
 -      "generated_security_settings_bundle_pref.cc",
+-      "settings/generated_safe_browsing_pref.cc",
 -    ]
--  }
+   }
  
    if (is_chromeos) {
-     deps += [ "//chrome/browser/ash/file_manager" ]
-@@ -155,22 +144,6 @@ static_library("safe_browsing") {
+@@ -162,22 +153,6 @@ static_library("safe_browsing") {
      allow_circular_includes_from += [ "//chrome/browser/ash/file_manager" ]
    }
  
@@ -1510,10 +1507,136 @@
 -        [ "//chrome/browser/ui/views/safe_browsing" ]
 -  }
  
-   if (safe_browsing_mode != 0) {
-     # "Safe Browsing Basic" files used for safe browsing in full mode
---- a/chrome/browser/safe_browsing/generated_safe_browsing_pref.cc
-+++ b/chrome/browser/safe_browsing/generated_safe_browsing_pref.cc
+   # Cloud content analysis is also used by enterprise connectors when Safe
+   # Browsing is disabled.
+--- a/chrome/browser/safe_browsing/generated_security_settings_bundle_pref.cc
++++ b/chrome/browser/safe_browsing/generated_security_settings_bundle_pref.cc
+@@ -11,7 +11,6 @@
+ #include "chrome/common/pref_names.h"
+ #include "components/prefs/pref_service.h"
+ #include "components/safe_browsing/core/common/features.h"
+-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+ 
+ namespace safe_browsing {
+ 
+@@ -19,59 +18,20 @@ GeneratedSecuritySettingsBundlePref::Gen
+     Profile* profile)
+     : profile_(profile) {
+   user_prefs_registrar_.Init(profile->GetPrefs());
+-  user_prefs_registrar_.Add(
+-      prefs::kSecuritySettingsBundle,
+-      base::BindRepeating(&GeneratedSecuritySettingsBundlePref::
+-                              OnSecuritySettingsBundlePreferencesChanged,
+-                          base::Unretained(this)));
+ }
+ 
+ extensions::settings_private::SetPrefResult
+ GeneratedSecuritySettingsBundlePref::SetPref(const base::Value* value) {
+-  if (!value->is_int()) {
+-    return extensions::settings_private::SetPrefResult::PREF_TYPE_MISMATCH;
+-  }
+-
+-  auto selection = static_cast<int>(value->GetInt());
+-
+-  if (selection != static_cast<int>(SecuritySettingsBundleSetting::STANDARD) &&
+-      selection != static_cast<int>(SecuritySettingsBundleSetting::ENHANCED)) {
+-    return extensions::settings_private::SetPrefResult::PREF_TYPE_MISMATCH;
+-  }
+-
+-  // Update Security Settings Bundle preference to match selection.
+-  SetSecurityBundleSetting(
+-      *(profile_->GetPrefs()),
+-      static_cast<SecuritySettingsBundleSetting>(selection));
+-
+-  PrefService* local_state = g_browser_process->local_state();
+-
+-  // This is how the bundle controls each security setting.
+-  if (base::FeatureList::IsEnabled(
+-          safe_browsing::kBundledSecuritySettingsSecureDnsV2)) {
+-    // Secure DNS Setting.
+-    // TODO(crbug.com/460180440): migrate to a per-profile setting.
+-    const bool fallback_to_doh =
+-        selection == static_cast<int>(SecuritySettingsBundleSetting::ENHANCED);
+-    local_state->SetString(prefs::kDnsOverHttpsMode,
+-                           SecureDnsConfig::kModeAutomatic);
+-    local_state->SetString(prefs::kDnsOverHttpsTemplates, "");
+-    local_state->SetBoolean(prefs::kDnsOverHttpsAutomaticModeFallbackToDoh,
+-                            fallback_to_doh);
+-  }
+-
+   return extensions::settings_private::SetPrefResult::SUCCESS;
+ }
+ 
+ extensions::api::settings_private::PrefObject
+ GeneratedSecuritySettingsBundlePref::GetPrefObject() const {
+-  SecuritySettingsBundleSetting bundle_setting =
+-      GetSecurityBundleSetting(*profile_->GetPrefs());
+ 
+   extensions::api::settings_private::PrefObject pref_object;
+   pref_object.key = kGeneratedSecuritySettingsBundlePref;
+   pref_object.type = extensions::api::settings_private::PrefType::kNumber;
+-  pref_object.value = base::Value(static_cast<int>(bundle_setting));
++  pref_object.value = base::Value(0);
+   return pref_object;
+ }
+ 
+--- a/chrome/browser/safe_browsing/metrics/safe_browsing_metrics_provider.cc
++++ b/chrome/browser/safe_browsing/metrics/safe_browsing_metrics_provider.cc
+@@ -17,15 +17,6 @@ SafeBrowsingMetricsProvider::~SafeBrowsi
+ 
+ void SafeBrowsingMetricsProvider::ProvideCurrentSessionData(
+     metrics::ChromeUserMetricsExtension* uma_proto) {
+-  Profile* profile = cached_profile_.GetMetricsProfile();
+-
+-  if (!profile)
+-    return;
+-
+-  SafeBrowsingState state = GetSafeBrowsingState(*profile->GetPrefs());
+-
+-  base::UmaHistogramEnumeration(
+-      "SafeBrowsing.Pref.MainProfile.SafeBrowsingState", state);
+ }
+ 
+ }  // namespace safe_browsing
+--- a/chrome/browser/safe_browsing/realtime/url_lookup_service_factory.cc
++++ b/chrome/browser/safe_browsing/realtime/url_lookup_service_factory.cc
+@@ -76,34 +76,7 @@ RealTimeUrlLookupServiceFactory::~RealTi
+ std::unique_ptr<KeyedService>
+ RealTimeUrlLookupServiceFactory::BuildServiceInstanceForBrowserContext(
+     content::BrowserContext* context) const {
+-  if (!g_browser_process->safe_browsing_service()) {
+     return nullptr;
+-  }
+-  Profile* profile = Profile::FromBrowserContext(context);
+-
+-  return std::make_unique<RealTimeUrlLookupService>(
+-      GetURLLoaderFactory(context),
+-      VerdictCacheManagerFactory::GetForProfile(profile),
+-      base::BindRepeating(&safe_browsing::GetUserPopulationForProfile, profile),
+-      profile->GetPrefs(),
+-      std::make_unique<SafeBrowsingPrimaryAccountTokenFetcher>(
+-          IdentityManagerFactory::GetForProfile(profile)),
+-      base::BindRepeating(&safe_browsing::SyncUtils::
+-                              AreSigninAndSyncSetUpForSafeBrowsingTokenFetches,
+-                          SyncServiceFactory::GetForProfile(profile),
+-                          IdentityManagerFactory::GetForProfile(profile)),
+-      profile->IsOffTheRecord(),
+-      base::BindRepeating(
+-          &RealTimeUrlLookupServiceFactory::GetVariationsService),
+-      base::BindRepeating(&RealTimeUrlLookupServiceFactory::
+-                              GetMinAllowedTimestampForReferrerChains,
+-                          profile),
+-      SafeBrowsingNavigationObserverManagerFactory::GetForBrowserContext(
+-          profile),
+-      WebUIContentInfoSingleton::GetInstance(),
+-      ClientSideDetectionIntelligentScanDelegateFactory::GetForProfile(profile),
+-      base::BindRepeating(&RealTimeUrlLookupServiceFactory::GetNetworkContext,
+-                          profile));
+ }
+ 
+ scoped_refptr<network::SharedURLLoaderFactory>
+--- a/chrome/browser/safe_browsing/settings/generated_safe_browsing_pref.cc
++++ b/chrome/browser/safe_browsing/settings/generated_safe_browsing_pref.cc
 @@ -9,7 +9,6 @@
  #include "chrome/browser/profiles/profile.h"
  #include "chrome/common/extensions/api/settings_private.h"
@@ -1699,8 +1822,8 @@
  }
  
  }  // namespace safe_browsing
---- a/chrome/browser/safe_browsing/generated_safe_browsing_pref.h
-+++ b/chrome/browser/safe_browsing/generated_safe_browsing_pref.h
+--- a/chrome/browser/safe_browsing/settings/generated_safe_browsing_pref.h
++++ b/chrome/browser/safe_browsing/settings/generated_safe_browsing_pref.h
 @@ -9,7 +9,6 @@
  #include "chrome/browser/extensions/api/settings_private/generated_pref.h"
  #include "chrome/browser/profiles/profile.h"
@@ -1709,132 +1832,6 @@
  
  namespace safe_browsing {
  
---- a/chrome/browser/safe_browsing/generated_security_settings_bundle_pref.cc
-+++ b/chrome/browser/safe_browsing/generated_security_settings_bundle_pref.cc
-@@ -11,7 +11,6 @@
- #include "chrome/common/pref_names.h"
- #include "components/prefs/pref_service.h"
- #include "components/safe_browsing/core/common/features.h"
--#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
- 
- namespace safe_browsing {
- 
-@@ -19,59 +18,20 @@ GeneratedSecuritySettingsBundlePref::Gen
-     Profile* profile)
-     : profile_(profile) {
-   user_prefs_registrar_.Init(profile->GetPrefs());
--  user_prefs_registrar_.Add(
--      prefs::kSecuritySettingsBundle,
--      base::BindRepeating(&GeneratedSecuritySettingsBundlePref::
--                              OnSecuritySettingsBundlePreferencesChanged,
--                          base::Unretained(this)));
- }
- 
- extensions::settings_private::SetPrefResult
- GeneratedSecuritySettingsBundlePref::SetPref(const base::Value* value) {
--  if (!value->is_int()) {
--    return extensions::settings_private::SetPrefResult::PREF_TYPE_MISMATCH;
--  }
--
--  auto selection = static_cast<int>(value->GetInt());
--
--  if (selection != static_cast<int>(SecuritySettingsBundleSetting::STANDARD) &&
--      selection != static_cast<int>(SecuritySettingsBundleSetting::ENHANCED)) {
--    return extensions::settings_private::SetPrefResult::PREF_TYPE_MISMATCH;
--  }
--
--  // Update Security Settings Bundle preference to match selection.
--  SetSecurityBundleSetting(
--      *(profile_->GetPrefs()),
--      static_cast<SecuritySettingsBundleSetting>(selection));
--
--  PrefService* local_state = g_browser_process->local_state();
--
--  // This is how the bundle controls each security setting.
--  if (base::FeatureList::IsEnabled(
--          safe_browsing::kBundledSecuritySettingsSecureDnsV2)) {
--    // Secure DNS Setting.
--    // TODO(crbug.com/460180440): migrate to a per-profile setting.
--    const bool fallback_to_doh =
--        selection == static_cast<int>(SecuritySettingsBundleSetting::ENHANCED);
--    local_state->SetString(prefs::kDnsOverHttpsMode,
--                           SecureDnsConfig::kModeAutomatic);
--    local_state->SetString(prefs::kDnsOverHttpsTemplates, "");
--    local_state->SetBoolean(prefs::kDnsOverHttpsAutomaticModeFallbackToDoh,
--                            fallback_to_doh);
--  }
--
-   return extensions::settings_private::SetPrefResult::SUCCESS;
- }
- 
- extensions::api::settings_private::PrefObject
- GeneratedSecuritySettingsBundlePref::GetPrefObject() const {
--  SecuritySettingsBundleSetting bundle_setting =
--      GetSecurityBundleSetting(*profile_->GetPrefs());
- 
-   extensions::api::settings_private::PrefObject pref_object;
-   pref_object.key = kGeneratedSecuritySettingsBundlePref;
-   pref_object.type = extensions::api::settings_private::PrefType::kNumber;
--  pref_object.value = base::Value(static_cast<int>(bundle_setting));
-+  pref_object.value = base::Value(0);
-   return pref_object;
- }
- 
---- a/chrome/browser/safe_browsing/metrics/safe_browsing_metrics_provider.cc
-+++ b/chrome/browser/safe_browsing/metrics/safe_browsing_metrics_provider.cc
-@@ -17,15 +17,6 @@ SafeBrowsingMetricsProvider::~SafeBrowsi
- 
- void SafeBrowsingMetricsProvider::ProvideCurrentSessionData(
-     metrics::ChromeUserMetricsExtension* uma_proto) {
--  Profile* profile = cached_profile_.GetMetricsProfile();
--
--  if (!profile)
--    return;
--
--  SafeBrowsingState state = GetSafeBrowsingState(*profile->GetPrefs());
--
--  base::UmaHistogramEnumeration(
--      "SafeBrowsing.Pref.MainProfile.SafeBrowsingState", state);
- }
- 
- }  // namespace safe_browsing
---- a/chrome/browser/safe_browsing/url_lookup_service_factory.cc
-+++ b/chrome/browser/safe_browsing/url_lookup_service_factory.cc
-@@ -76,34 +76,7 @@ RealTimeUrlLookupServiceFactory::~RealTi
- std::unique_ptr<KeyedService>
- RealTimeUrlLookupServiceFactory::BuildServiceInstanceForBrowserContext(
-     content::BrowserContext* context) const {
--  if (!g_browser_process->safe_browsing_service()) {
-     return nullptr;
--  }
--  Profile* profile = Profile::FromBrowserContext(context);
--
--  return std::make_unique<RealTimeUrlLookupService>(
--      GetURLLoaderFactory(context),
--      VerdictCacheManagerFactory::GetForProfile(profile),
--      base::BindRepeating(&safe_browsing::GetUserPopulationForProfile, profile),
--      profile->GetPrefs(),
--      std::make_unique<SafeBrowsingPrimaryAccountTokenFetcher>(
--          IdentityManagerFactory::GetForProfile(profile)),
--      base::BindRepeating(&safe_browsing::SyncUtils::
--                              AreSigninAndSyncSetUpForSafeBrowsingTokenFetches,
--                          SyncServiceFactory::GetForProfile(profile),
--                          IdentityManagerFactory::GetForProfile(profile)),
--      profile->IsOffTheRecord(),
--      base::BindRepeating(
--          &RealTimeUrlLookupServiceFactory::GetVariationsService),
--      base::BindRepeating(&RealTimeUrlLookupServiceFactory::
--                              GetMinAllowedTimestampForReferrerChains,
--                          profile),
--      SafeBrowsingNavigationObserverManagerFactory::GetForBrowserContext(
--          profile),
--      WebUIContentInfoSingleton::GetInstance(),
--      ClientSideDetectionIntelligentScanDelegateFactory::GetForProfile(profile),
--      base::BindRepeating(&RealTimeUrlLookupServiceFactory::GetNetworkContext,
--                          profile));
- }
- 
- scoped_refptr<network::SharedURLLoaderFactory>
 --- a/chrome/browser/site_protection/site_familiarity_fetcher.cc
 +++ b/chrome/browser/site_protection/site_familiarity_fetcher.cc
 @@ -16,7 +16,6 @@
@@ -1847,7 +1844,7 @@
  #include "url/origin.h"
 --- a/chrome/browser/site_protection/site_familiarity_utils.cc
 +++ b/chrome/browser/site_protection/site_familiarity_utils.cc
-@@ -42,10 +42,6 @@ bool AreV8OptimizationsDisabledOnUnfamil
+@@ -43,10 +43,6 @@ bool AreV8OptimizationsDisabledOnUnfamil
  }
  
  bool CanEnableBlockingJavascriptOptimizersForUnfamiliarSites(Profile* profile) {
@@ -1858,7 +1855,7 @@
  
    if (!base::FeatureList::IsEnabled(
            features::kProcessSelectionDeferringConditions)) {
-@@ -71,13 +67,7 @@ bool CanEnableBlockingJavascriptOptimize
+@@ -78,13 +74,7 @@ bool CanEnableBlockingJavascriptOptimize
  }
  
  bool IsBlockFeaturesOnUnfamiliarSitesForEsbEnabled(Profile* profile) {
@@ -1959,7 +1956,7 @@
  
    // Track Advanced Protection status.
    if (base::FeatureList::IsEnabled(
-@@ -237,23 +227,4 @@ void GeneratedHttpsFirstModePref::ApplyM
+@@ -238,23 +228,4 @@ void GeneratedHttpsFirstModePref::ApplyM
  }
  
  void GeneratedHttpsFirstModePref::OnSettingsBundleChanged() {
@@ -2023,9 +2020,9 @@
 -          &HttpsFirstModeService::OnSecuritySettingsBundleChanged,
 -          base::Unretained(this)));
  
-   // Make sure the pref state is logged and the synthetic field trial state is
-   // created at startup (as the pref may never change over the session).
-@@ -310,68 +292,6 @@ void HttpsFirstModeService::AfterStartup
+   // Track Advanced Protection status, which also affects the effective setting.
+   if (base::FeatureList::IsEnabled(
+@@ -319,68 +301,6 @@ void HttpsFirstModeService::AfterStartup
  }
  
  void HttpsFirstModeService::MigrateEnhancedBundleUsersAndMaybeShowToast() {
@@ -2094,7 +2091,7 @@
  }
  
  void HttpsFirstModeService::
-@@ -434,22 +354,6 @@ void HttpsFirstModeService::OnSafeBrowsi
+@@ -443,22 +363,6 @@ void HttpsFirstModeService::OnSafeBrowsi
        kHttpsFirstModeSyntheticFieldTrialName,
        GetSyntheticFieldTrialGroupName(setting));
  
@@ -2127,10 +2124,15 @@
  #include "components/security_interstitials/content/stateful_ssl_host_state_delegate.h"
  #include "components/security_interstitials/core/https_only_mode_metrics.h"
  #include "content/public/browser/web_contents.h"
-@@ -96,12 +95,6 @@ ComputeInterstitialState(content::WebCon
-     bool user_has_modified_settings =
-         prefs->HasPrefPath(prefs::kHttpsOnlyModeEnabled) ||
-         prefs->HasPrefPath(prefs::kHttpsFirstBalancedMode);
+@@ -95,17 +94,6 @@ ComputeInterstitialState(content::WebCon
+   if (IsBalancedModeEnabled(prefs) && state &&
+       !state->HttpsFirstBalancedModeSuppressedForTesting()) {
+     interstitial_state.enabled_in_balanced_mode = true;
+-
+-    // Determine if Balanced Mode was enabled specifically due to ESB pairing.
+-    bool user_has_modified_settings =
+-        prefs->HasPrefPath(prefs::kHttpsOnlyModeEnabled) ||
+-        prefs->HasPrefPath(prefs::kHttpsFirstBalancedMode);
 -    if (!user_has_modified_settings &&
 -        base::FeatureList::IsEnabled(
 -            features::kHttpsFirstModeDefaultSettingPairsWithEsb) &&
@@ -2140,7 +2142,7 @@
    }
  
    auto* storage_partition =
-@@ -145,11 +138,6 @@ bool IsBalancedModeEnabled(PrefService*
+@@ -149,11 +137,6 @@ bool IsBalancedModeEnabled(PrefService*
        prefs->HasPrefPath(prefs::kHttpsOnlyModeEnabled) ||
        prefs->HasPrefPath(prefs::kHttpsFirstBalancedMode);
    if (!user_has_modified_settings) {
@@ -2166,18 +2168,18 @@
    // certificate. So, when users click proceed on an interstitial, move the tab
 --- a/chrome/browser/ui/autofill/BUILD.gn
 +++ b/chrome/browser/ui/autofill/BUILD.gn
-@@ -178,8 +178,6 @@ source_set("impl") {
+@@ -139,8 +139,6 @@ source_set("impl") {
      "autofill_suggestion_controller.cc",
      "autofill_suggestion_controller_utils.cc",
      "chrome_autofill_client.cc",
 -    "chrome_otp_phish_guard_delegate.cc",
 -    "chrome_otp_phish_guard_delegate.h",
+     "key_press_handler_registration.cc",
      "next_idle_barrier.cc",
      "popup_controller_common.cc",
-     "risk_util.cc",
 --- a/chrome/browser/ui/autofill/chrome_autofill_client.cc
 +++ b/chrome/browser/ui/autofill/chrome_autofill_client.cc
-@@ -1282,9 +1282,7 @@ ChromeAutofillClient::ChromeAutofillClie
+@@ -1397,9 +1397,7 @@ ChromeAutofillClient::ChromeAutofillClie
        ablation_study_(g_browser_process->local_state()),
        identity_credential_delegate_(web_contents),
        otp_field_detector_(std::make_unique<OtpFieldDetector>(this)),
@@ -2188,81 +2190,24 @@
    // Initialize StrikeDatabase so its cache will be loaded and ready to use
    // when requested by other Autofill classes.
    GetStrikeDatabase();
---- a/chrome/browser/ui/page_info/BUILD.gn
-+++ b/chrome/browser/ui/page_info/BUILD.gn
-@@ -60,7 +60,6 @@ source_set("impl") {
-     deps += [
-       "//chrome/browser:certificate_viewer",
-       "//chrome/browser/extensions",
--      "//chrome/browser/safe_browsing/suspicious_site_warnings",
-       "//chrome/browser/smart_card",
-       "//chrome/browser/ui:chrome_pages",
-       "//chrome/browser/ui/browser_web_contents_delegate",
---- a/chrome/browser/ui/page_info/chrome_page_info_delegate.cc
-+++ b/chrome/browser/ui/page_info/chrome_page_info_delegate.cc
-@@ -462,23 +462,6 @@ void ChromePageInfoDelegate::OpenSafeBro
- }
- 
- void ChromePageInfoDelegate::OnSuspiciousSiteBackToSafety() {
--#if BUILDFLAG(IS_ANDROID)
--  if (auto* ssc =
--          safe_browsing::SuspiciousSiteControllerAndroid::FromWebContents(
--              web_contents_)) {
--    ssc->HandleBackNavigation(
--        safe_browsing::SuspiciousSiteWarningUserInteraction::
--            kBackToSafetyButton);
--    return;
--  }
--#else
--  if (auto* ssc =
--          safe_browsing::SuspiciousSiteControllerDesktop::FromWebContents(
--              web_contents_)) {
--    ssc->OnBackToSafetyClicked();
--    return;
--  }
--#endif
-   if (!web_contents_) {
-     return;
-   }
-@@ -505,21 +488,6 @@ void ChromePageInfoDelegate::OnSuspiciou
- }
- 
- void ChromePageInfoDelegate::OnSuspiciousSiteMarkAsSafe() {
--#if BUILDFLAG(IS_ANDROID)
--  if (auto* ssc =
--          safe_browsing::SuspiciousSiteControllerAndroid::FromWebContents(
--              web_contents_)) {
--    ssc->OnContinueButtonClicked();
--    return;
--  }
--#else
--  if (auto* ssc =
--          safe_browsing::SuspiciousSiteControllerDesktop::FromWebContents(
--              web_contents_)) {
--    ssc->OnMarkAsSafeClicked();
--    return;
--  }
--#endif
-   if (!web_contents_) {
-     return;
-   }
 --- a/chrome/browser/ui/safety_hub/abusive_notification_permissions_manager.cc
 +++ b/chrome/browser/ui/safety_hub/abusive_notification_permissions_manager.cc
-@@ -109,20 +109,7 @@ safe_browsing::NotificationRevocationSou
+@@ -109,21 +109,7 @@ safe_browsing::NotificationRevocationSou
  // suspicious notification.
  bool HasShowOriginalSuspiciousNotification(HostContentSettingsMap* hcsm,
                                             GURL url) {
--  DCHECK(hcsm);
--  DCHECK(url.is_valid());
+-  CHECK(hcsm, base::NotFatalUntil::M162);
+-  CHECK(url.is_valid(), base::NotFatalUntil::M162);
 -  base::Value stored_value(hcsm->GetWebsiteSetting(
 -      url, url, ContentSettingsType::SUSPICIOUS_NOTIFICATION_SHOW_ORIGINAL));
 -
 -  if (stored_value.is_none()) {
      return false;
 -  }
--  DCHECK(stored_value.is_dict());
--  DCHECK(stored_value.GetDict().contains(
--      safe_browsing::kSuspiciousNotificationShowOriginalKey));
+-  CHECK(stored_value.is_dict(), base::NotFatalUntil::M162);
+-  CHECK(stored_value.GetDict().contains(
+-            safe_browsing::kSuspiciousNotificationShowOriginalKey),
+-        base::NotFatalUntil::M162);
 -  return stored_value.GetDict()
 -      .FindBool(safe_browsing::kSuspiciousNotificationShowOriginalKey)
 -      .value_or(false);
@@ -2279,21 +2224,29 @@
  #include "components/safety_check/safety_check.h"
  #include "content/public/browser/browser_context.h"
  #include "content/public/browser/browser_thread.h"
-@@ -177,33 +176,6 @@ RevokedPermissionsService::RevokedPermis
-         safe_browsing::V5GetHashProtocolManagerFactory::GetForBrowserContext(
-             browser_context_);
+@@ -158,41 +157,11 @@ RevokedPermissionsService::RevokedPermis
+           base::Unretained(this)));
+ #endif  // BUILDFLAG(IS_ANDROID)
+ 
+-  RevokedPermissionsOSNotificationDisplayManager* notification_display_manager =
+-      RevokedPermissionsOSNotificationDisplayManagerFactory::GetForProfile(
+-          Profile::FromBrowserContext(browser_context_));
+ #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+   auto* v5_manager =
+       safe_browsing::V5GetHashProtocolManagerFactory::GetForBrowserContext(
+           browser_context_);
  #endif
--    abusive_notification_manager_ =
--        std::make_unique<AbusiveNotificationPermissionsManager>(
+-  abusive_notification_manager_ =
+-      std::make_unique<AbusiveNotificationPermissionsManager>(
 -#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
--            g_browser_process->safe_browsing_service()
--                ? g_browser_process->safe_browsing_service()->database_manager()
--                : nullptr,
--            v5_manager ? v5_manager->GetWeakPtr() : nullptr,
+-          g_browser_process->safe_browsing_service()
+-              ? g_browser_process->safe_browsing_service()->database_manager()
+-              : nullptr,
+-          v5_manager ? v5_manager->GetWeakPtr() : nullptr,
 -#else
--            nullptr, nullptr,
+-          nullptr, nullptr,
 -#endif
--            hcsm(), pref_change_registrar_->prefs());
+-          hcsm(), pref_change_registrar_->prefs());
 -
 -  pref_change_registrar_->Add(
 -      prefs::kSafeBrowsingEnabled,
@@ -2313,7 +2266,7 @@
  
    unused_site_permissions_manager_ =
        std::make_unique<UnusedSitePermissionsManager>(browser_context, prefs);
-@@ -617,5 +589,5 @@ bool RevokedPermissionsService::IsUnused
+@@ -569,5 +538,5 @@ bool RevokedPermissionsService::IsUnused
  }
  
  bool RevokedPermissionsService::IsAbusiveNotificationAutoRevocationEnabled() {
@@ -2322,17 +2275,17 @@
  }
 --- a/chrome/browser/ui/tab_contents/BUILD.gn
 +++ b/chrome/browser/ui/tab_contents/BUILD.gn
-@@ -43,7 +43,6 @@ source_set("impl") {
-   if (is_win || is_mac || is_linux || is_chromeos) {
-     sources += [
-       "chrome_web_contents_menu_helper.cc",
--      "chrome_web_contents_view_handle_drop.cc",
-     ]
-   }
+@@ -36,7 +36,6 @@ source_set("tab_contents") {
  
+ source_set("impl") {
+   sources = [
+-    "chrome_web_contents_view_handle_drop.cc",
+     "core_tab_helper.cc",
+     "tab_contents_iterator.cc",
+   ]
 --- a/chrome/browser/ui/toasts/toast_service.cc
 +++ b/chrome/browser/ui/toasts/toast_service.cc
-@@ -48,7 +48,6 @@
+@@ -52,7 +52,6 @@
  #include "components/data_sharing/public/features.h"
  #include "components/omnibox/browser/vector_icons.h"
  #include "components/safe_browsing/core/common/features.h"
@@ -2340,7 +2293,7 @@
  #include "components/strings/grit/components_strings.h"
  #include "components/tabs/public/tab_interface.h"
  #include "components/translate/core/browser/translate_manager.h"
-@@ -175,60 +174,6 @@ void ToastService::RegisterToasts(
+@@ -168,56 +167,6 @@ void ToastService::RegisterToasts() {
            .AddGlobalScoped()
            .Build());
  
@@ -2358,14 +2311,12 @@
 -            IDS_SETTINGS_SAFEBROWSING_ENHANCED_ON_TOAST_MESSAGE)
 -            .AddActionButton(
 -                IDS_SETTINGS_SETTINGS,
--                base::BindRepeating(
--                    [](BrowserWindowInterface* window) {
--                      window->OpenGURL(
--                          chrome::GetSettingsUrl(
--                              chrome::kSafeBrowsingEnhancedProtectionSubPage),
--                          WindowOpenDisposition::NEW_FOREGROUND_TAB);
--                    },
--                    base::Unretained(browser_window_interface)))
+-                base::BindRepeating([](BrowserWindowInterface* window) {
+-                  window->OpenGURL(
+-                      chrome::GetSettingsUrl(
+-                          chrome::kSafeBrowsingEnhancedProtectionSubPage),
+-                      ui::mojom::WindowOpenDisposition::kNewForegroundTab);
+-                }))
 -            .AddCloseButton()
 -            .Build());
 -    toast_registry_->RegisterToast(
@@ -2386,15 +2337,13 @@
 -            IDS_SETTINGS_SAFEBROWSING_ENHANCED_OFF_TOAST_MESSAGE)
 -            .AddActionButton(
 -                IDS_SETTINGS_SAFEBROWSING_TURN_ON_ENHANCED_TOAST_BUTTON,
--                base::BindRepeating(
--                    [](BrowserWindowInterface* window) {
--                      Profile* profile = window->GetProfile();
--                      if (profile) {
--                        profile->GetPrefs()->SetBoolean(
--                            prefs::kSafeBrowsingEnhanced, true);
--                      }
--                    },
--                    base::Unretained(browser_window_interface)))
+-                base::BindRepeating([](BrowserWindowInterface* window) {
+-                  Profile* profile = window->GetProfile();
+-                  if (profile) {
+-                    profile->GetPrefs()->SetBoolean(
+-                        prefs::kSafeBrowsingEnhanced, true);
+-                  }
+-                }))
 -            .AddCloseButton()
 -            .Build());
 -  }
@@ -2403,35 +2352,17 @@
      // Current tab has been removed from the group.
 --- a/chrome/browser/ui/views/file_system_access/BUILD.gn
 +++ b/chrome/browser/ui/views/file_system_access/BUILD.gn
-@@ -100,7 +100,6 @@ if (!is_android) {
-         "//chrome/browser/safe_browsing",
-         "//chrome/browser/ui/test:dialog",
+@@ -114,7 +114,6 @@ if (!is_android) {
          "//chrome/browser/ui/views:file_system_access_test_support",
--        "//components/safe_browsing/content/common:file_type_policies_test_support",
+         "//chrome/browser/ui/views/frame:toolbar_button_provider",
+         "//chrome/browser/ui/views/page_action:page_action_test_support",
+-        "//components/safe_browsing/content/common/file_type_policies:file_type_policies_test_support",
        ]
      }
    }
---- a/chrome/browser/ui/views/page_info/BUILD.gn
-+++ b/chrome/browser/ui/views/page_info/BUILD.gn
-@@ -75,7 +75,6 @@ source_set("impl") {
-     "safety_tip_page_info_bubble_view.cc",
-     "security_information_view.cc",
-     "star_rating_view.cc",
--    "suspicious_site_bubble_view.cc",
-     "web_view_side_panel_view.cc",
-   ]
- 
-@@ -87,7 +86,6 @@ source_set("impl") {
-     "//chrome/browser/file_system_access",
-     "//chrome/browser/page_info",
-     "//chrome/browser/safe_browsing",
--    "//chrome/browser/safe_browsing/suspicious_site_warnings",
-     "//chrome/browser/ui:chrome_pages",
-     "//chrome/browser/ui:ui_features",
-     "//chrome/browser/ui/browser_web_contents_delegate",
 --- a/chrome/browser/ui/views/tab_contents/chrome_web_contents_view_delegate_views.cc
 +++ b/chrome/browser/ui/views/tab_contents/chrome_web_contents_view_delegate_views.cc
-@@ -184,7 +184,7 @@ bool ChromeWebContentsViewDelegateViews:
+@@ -205,7 +205,7 @@ bool ChromeWebContentsViewDelegateViews:
  void ChromeWebContentsViewDelegateViews::OnPerformingDrop(
      const content::DropData& drop_data,
      DropCompletionCallback callback) {
@@ -2442,7 +2373,7 @@
  std::unique_ptr<content::WebContentsViewDelegate> CreateWebContentsViewDelegate(
 --- a/chrome/browser/ui/views/tab_contents/chrome_web_contents_view_delegate_views_mac.mm
 +++ b/chrome/browser/ui/views/tab_contents/chrome_web_contents_view_delegate_views_mac.mm
-@@ -167,7 +167,7 @@ bool ChromeWebContentsViewDelegateViewsM
+@@ -189,7 +189,7 @@ bool ChromeWebContentsViewDelegateViewsM
  void ChromeWebContentsViewDelegateViewsMac::OnPerformingDrop(
      const content::DropData& drop_data,
      DropCompletionCallback callback) {
@@ -2523,22 +2454,20 @@
  void ReportUnsafeSitePageHandler::CloseDialog() {
 --- a/chrome/browser/ui/webui/settings/hats_handler.cc
 +++ b/chrome/browser/ui/webui/settings/hats_handler.cc
-@@ -22,14 +22,11 @@
+@@ -21,12 +21,10 @@
+ #include "components/prefs/pref_service.h"
  #include "components/privacy_sandbox/privacy_sandbox_prefs.h"
  #include "components/privacy_sandbox/privacy_sandbox_settings.h"
- #include "components/safe_browsing/core/common/features.h"
 -#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
  #include "components/version_info/version_info.h"
  #include "content/public/browser/visibility.h"
  #include "content/public/browser/web_contents.h"
- #include "services/metrics/public/cpp/metrics_utils.h"
  
 -using safe_browsing::SafeBrowsingState;
--using safe_browsing::SecuritySettingsBundleSetting;
  
  namespace {
  
-@@ -87,56 +84,6 @@ void HatsHandler::RegisterMessages() {
+@@ -66,56 +64,6 @@ void HatsHandler::RegisterMessages() {
   */
  void HatsHandler::HandleSecurityPageHatsRequest(const base::ListValue& args) {
    AllowJavascript();
@@ -2595,48 +2524,7 @@
  }
  
  /**
-@@ -154,40 +101,6 @@ void HatsHandler::HandleSecurityPageV2Ha
- 
-   CHECK_EQ(4U, args.size());
- 
--  Profile* profile = Profile::FromWebUI(web_ui());
--
--  // Enterprise users consideration.
--  // If the admin disabled the survey, the survey will not be requested.
--  if (!safe_browsing::IsSafeBrowsingSurveysEnabled(*profile->GetPrefs())) {
--    return;
--  }
--
--  // Request HaTS survey.
--  HatsService* hats_service = HatsServiceFactory::GetForProfile(
--      profile, /* create_if_necessary = */ true);
--
--  // The HaTS service may not be available for the profile, for example if it
--  // is a guest profile.
--  if (!hats_service) {
--    return;
--  }
--
--  // Do not send the survey if the user didn't stay on the page long enough.
--  if (args[2].GetDouble() <
--      features::kHappinessTrackingSurveysForSecurityPageTime.Get()
--          .InMilliseconds()) {
--    return;
--  }
--  // Generate the Product Specific bits data from |profile| and |args|.
--  SurveyStringData product_specific_string_data =
--      GetSecurityPageV2ProductSpecificStringData(profile, args);
--
--  hats_service->LaunchSurvey(
--      kHatsSurveyTriggerSettingsSecurityV2,
--      /*success_callback*/ base::DoNothing(),
--      /*failure_callback*/ base::DoNothing(),
--      /*product_specific_bits_data=*/{},
--      /*product_specific_string_data=*/product_specific_string_data);
- }
- 
- /**
-@@ -201,7 +114,6 @@ SurveyStringData HatsHandler::GetSecurit
+@@ -129,7 +77,6 @@ SurveyStringData HatsHandler::GetSecurit
      Profile* profile,
      const base::ListValue& args) {
    auto interaction = static_cast<SecurityPageInteraction>(args[0].GetInt());
@@ -2644,7 +2532,7 @@
  
    std::string security_page_interaction_type = "";
    std::string safe_browsing_setting_before = "";
-@@ -238,32 +150,9 @@ SurveyStringData HatsHandler::GetSecurit
+@@ -166,32 +113,9 @@ SurveyStringData HatsHandler::GetSecurit
      }
    }
  
@@ -2677,83 +2565,9 @@
  
    std::string client_channel =
        std::string(version_info::GetChannelString(chrome::GetChannel()));
-@@ -289,10 +178,6 @@ SurveyStringData HatsHandler::GetSecurit
-     Profile* profile,
-     const base::ListValue& args) {
-   const base::ListValue& interactions = args[0].GetList();
--  auto safe_browsing_state = static_cast<SafeBrowsingState>(args[1].GetInt());
--
--  auto security_settings_bundle_setting =
--      static_cast<SecuritySettingsBundleSetting>(args[3].GetInt());
- 
-   std::string security_page_interactions = "";
-   std::set<SecurityPageV2Interaction> interaction_set;
-@@ -391,62 +276,14 @@ SurveyStringData HatsHandler::GetSecurit
-   security_page_interactions = base::JoinString(interaction_strings, ", ");
- 
-   std::string safe_browsing_state_before = "";
--  switch (safe_browsing_state) {
--    case SafeBrowsingState::ENHANCED_PROTECTION: {
--      safe_browsing_state_before = "enhanced_protection";
--      break;
--    }
--    case SafeBrowsingState::STANDARD_PROTECTION: {
--      safe_browsing_state_before = "standard_protection";
--      break;
--    }
--    case SafeBrowsingState::NO_SAFE_BROWSING: {
-       safe_browsing_state_before = "no_protection";
--      break;
--    }
--  }
- 
-   std::string security_settings_bundle_setting_before = "";
--  switch (security_settings_bundle_setting) {
--    case SecuritySettingsBundleSetting::ENHANCED: {
--      security_settings_bundle_setting_before = "enhanced_protection";
--      break;
--    }
--    case SecuritySettingsBundleSetting::STANDARD: {
--      security_settings_bundle_setting_before = "standard_protection";
--      break;
--    }
--  }
- 
-   std::string safe_browsing_state_current = "";
--  bool safe_browsing_enabled =
--      profile->GetPrefs()->GetBoolean(prefs::kSafeBrowsingEnabled);
--  bool safe_browsing_enhanced_enabled =
--      profile->GetPrefs()->GetBoolean(prefs::kSafeBrowsingEnhanced);
--  if (safe_browsing_enhanced_enabled) {
--    safe_browsing_state_current = "enhanced_protection";
--  } else if (safe_browsing_enabled) {
--    safe_browsing_state_current = "standard_protection";
--  } else {
-     safe_browsing_state_current = "no_protection";
--  }
- 
-   std::string security_settings_bundle_setting_current = "";
--  int security_settings_bundle_pref =
--      profile->GetPrefs()->GetInteger(prefs::kSecuritySettingsBundle);
--  auto current_bundle_setting =
--      static_cast<SecuritySettingsBundleSetting>(security_settings_bundle_pref);
--
--  switch (current_bundle_setting) {
--    case SecuritySettingsBundleSetting::ENHANCED: {
--      security_settings_bundle_setting_current = "enhanced_protection";
--      break;
--    }
--    case SecuritySettingsBundleSetting::STANDARD: {
--      security_settings_bundle_setting_current = "standard_protection";
--      break;
--    }
--  }
- 
-   std::string client_channel =
-       std::string(version_info::GetChannelString(chrome::GetChannel()));
 --- a/chrome/browser/ui/webui/settings/safety_hub_handler.cc
 +++ b/chrome/browser/ui/webui/settings/safety_hub_handler.cc
-@@ -173,10 +173,6 @@ SafetyHubHandler::SafetyHubHandler(Profi
+@@ -175,10 +175,6 @@ SafetyHubHandler::SafetyHubHandler(Profi
    prefs_observation_.Observe(ExtensionPrefs::Get(profile_));
    extension_registry_observation_.Observe(ExtensionRegistry::Get(profile_));
    pref_change_registrar_.Init(profile_->GetPrefs());
@@ -2764,7 +2578,7 @@
  }
  SafetyHubHandler::~SafetyHubHandler() = default;
  
-@@ -827,14 +823,4 @@ void SafetyHubHandler::OnJavascriptAllow
+@@ -665,14 +661,4 @@ void SafetyHubHandler::OnJavascriptAllow
  void SafetyHubHandler::OnJavascriptDisallowed() {}
  
  void SafetyHubHandler::OnSafeBrowsingEnhancedChanged() {
@@ -2779,98 +2593,19 @@
 -    }
 -  }
  }
---- a/chrome/browser/ui/webui/settings/search_engines_handler.cc
-+++ b/chrome/browser/ui/webui/settings/search_engines_handler.cc
-@@ -405,26 +405,6 @@ void SearchEnginesHandler::RecordSearchH
-     return;
-   }
- 
--  // Look for matches in the last 7 days, per the histograms.xml description.
--  auto status =
--      safe_browsing::SearchHijackingDetector::GetRecentHeuristicResult(
--          profile_->GetPrefs(), base::Days(7));
--
--  bool available =
--      (status !=
--       safe_browsing::SearchHijackingDetector::HeuristicResult::kUnknown);
--
--  base::UmaHistogramBoolean(
--      "Settings.SearchEngines.SearchHijackingDetector.HeuristicAvailable",
--      available);
--
--  if (available) {
--    base::UmaHistogramBoolean(
--        "Settings.SearchEngines.SearchHijackingDetector.HeuristicMatch",
--        status ==
--            safe_browsing::SearchHijackingDetector::HeuristicResult::kMatch);
--  }
--
-   has_recorded_hijacking_metric_ = true;
- }
- 
---- a/chrome/browser/ui/webui/settings/security_settings_provider.cc
-+++ b/chrome/browser/ui/webui/settings/security_settings_provider.cc
-@@ -10,41 +10,32 @@
- #include "chrome/browser/ssl/https_upgrades_util.h"
- #include "components/safe_browsing/core/common/features.h"
- #include "components/safe_browsing/core/common/hashprefix_realtime/hash_realtime_utils.h"
--#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
- #include "content/public/browser/web_ui_data_source.h"
- 
--using safe_browsing::SecuritySettingsBundleSetting;
- 
- namespace settings {
- 
- void AddSecurityData(content::WebUIDataSource* html_source) {
-   html_source->AddBoolean(
-       "enableBundledSecuritySettings",
--      base::FeatureList::IsEnabled(safe_browsing::kBundledSecuritySettings));
-+      false);
-   html_source->AddBoolean(
-       "enableBundledSecuritySettingsSecureDnsV2",
--      base::FeatureList::IsEnabled(
--          safe_browsing::kBundledSecuritySettingsSecureDnsV2));
-+      false);
-   html_source->AddBoolean("enableHttpsFirstModeNewSettings",
-                           IsBalancedModeAvailable());
- 
-   html_source->AddInteger("securityStandardBundleSafeBrowsingDefault",
--                          static_cast<int>(GetDefaultSafeBrowsingState(
--                              SecuritySettingsBundleSetting::STANDARD)));
-+                          0);
-   html_source->AddInteger("securityEnhancedBundleSafeBrowsingDefault",
--                          static_cast<int>(GetDefaultSafeBrowsingState(
--                              SecuritySettingsBundleSetting::ENHANCED)));
-+                          0);
- 
-   html_source->AddInteger(
-       "securityStandardBundleJavascriptGuardrailsDefault",
--      static_cast<int>(content_settings::GeneratedJavascriptOptimizerPref::
--                           GetDefaultJsOptimizerSetting(
--                               SecuritySettingsBundleSetting::STANDARD)));
-+      static_cast<int>(content_settings::JavascriptOptimizerSetting::kAllowed));
-   html_source->AddInteger(
-       "securityEnhancedBundleJavascriptGuardrailsDefault",
--      static_cast<int>(content_settings::GeneratedJavascriptOptimizerPref::
--                           GetDefaultJsOptimizerSetting(
--                               SecuritySettingsBundleSetting::ENHANCED)));
-+      static_cast<int>(content_settings::JavascriptOptimizerSetting::kAllowed));
- 
-   html_source->AddBoolean("enableHashPrefixRealTimeLookups",
-                           safe_browsing::hash_realtime_utils::
 --- a/chrome/browser/webshare/BUILD.gn
 +++ b/chrome/browser/webshare/BUILD.gn
 @@ -139,7 +139,6 @@ if (is_win || is_chromeos || is_mac) {
-       "//chrome/browser",
        "//chrome/browser/safe_browsing:test_support",
+       "//chrome/browser/ui/views/frame:browser_view_header",
        "//chrome/test:test_support",
--      "//components/safe_browsing/content/common:file_type_policies_test_support",
+-      "//components/safe_browsing/content/common/file_type_policies:file_type_policies_test_support",
        "//components/safe_browsing/core/browser/db:test_database_manager",
        "//components/safe_browsing/core/browser/db:v5_get_hash_protocol_manager",
        "//content/public/browser",
 --- a/chrome/common/webui_url_constants.cc
 +++ b/chrome/common/webui_url_constants.cc
-@@ -183,7 +183,6 @@ base::span<const base::cstring_view> Chr
+@@ -145,7 +145,6 @@ base::span<const base::cstring_view> Chr
        kChromeUISubresourceFilterInternalsHost,
        kChromeUISuggestInternalsHost,
        kChromeUINTPTilesInternalsHost,
@@ -2878,50 +2613,6 @@
        kChromeUISyncInternalsHost,
  #if !BUILDFLAG(IS_ANDROID)
        kChromeUITabSearchHost,
---- a/chrome/test/BUILD.gn
-+++ b/chrome/test/BUILD.gn
-@@ -1904,7 +1904,6 @@ if (!is_android) {
-       "//chrome/browser/renderer_host:browser_tests",
-       "//chrome/browser/resource_coordinator:mojo_bindings",
-       "//chrome/browser/safe_browsing:advanced_protection",
--      "//chrome/browser/safe_browsing:blocking_page_platform_test_support",
-       "//chrome/browser/safe_browsing:browser_tests",
-       "//chrome/browser/safe_browsing:verdict_cache_manager_factory",
-       "//chrome/browser/search",
-@@ -2396,7 +2395,6 @@ if (!is_android) {
-       "//components/resources",
-       "//components/safe_browsing:buildflags",
-       "//components/safe_browsing/content/browser",
--      "//components/safe_browsing/content/browser:client_side_detection_images_cache",
-       "//components/safe_browsing/content/browser:safe_browsing_service",
-       "//components/safe_browsing/content/browser/password_protection",
-       "//components/safe_browsing/content/browser/password_protection:test_support",
-@@ -5343,7 +5341,6 @@ test("unit_tests") {
-     "//components/resources",
-     "//components/safe_browsing:buildflags",
-     "//components/safe_browsing/content/browser",
--    "//components/safe_browsing/content/browser:client_side_detection_images_cache",
-     "//components/safe_browsing/content/browser/password_protection",
-     "//components/safe_browsing/content/browser/password_protection:mock_password_protection",
-     "//components/safe_browsing/content/browser/web_ui",
-@@ -8358,7 +8355,6 @@ if (!is_android && !is_chromeos_device)
-       "//components/privacy_sandbox:privacy_sandbox_prefs",
-       "//components/reading_list/core",
-       "//components/resources",
--      "//components/safe_browsing/content/browser:client_side_detection",
-       "//components/safe_browsing/core/common",
-       "//components/safe_browsing/core/common:safe_browsing_policy_handler",
-       "//components/search",
---- a/components/BUILD.gn
-+++ b/components/BUILD.gn
-@@ -451,7 +451,6 @@ test("components_unittests") {
-       "//components/browser_sync:unit_tests",
-       "//components/enterprise:unit_tests",
-       "//components/enterprise/common:unit_tests",
--      "//components/enterprise/connectors/core:cloud_content_scanning_unit_tests",
-       "//components/enterprise/connectors/core:unit_tests",
-       "//components/enterprise/data_protection:unit_tests",
-       "//components/enterprise/isolated_mode:unit_tests",
 --- a/components/device_signals/core/browser/browser_utils.cc
 +++ b/components/device_signals/core/browser/browser_utils.cc
 @@ -33,35 +33,6 @@ bool IsURLBlocked(const GURL& url, Polic
@@ -2985,7 +2676,7 @@
  
  #if BUILDFLAG(IS_WIN)
  #include "components/device_signals/core/common/win/win_types.h"
-@@ -275,12 +274,8 @@ struct ProfileSignalsResponse : BaseSign
+@@ -274,12 +273,8 @@ struct ProfileSignalsResponse : BaseSign
  
    bool built_in_dns_client_enabled = false;
    bool chrome_remote_desktop_app_blocked = false;
@@ -2996,11 +2687,11 @@
 -  safe_browsing::SafeBrowsingState safe_browsing_protection_level =
 -      safe_browsing::SafeBrowsingState::NO_SAFE_BROWSING;
    bool site_isolation_enabled = false;
+   bool is_isolated_mode = false;
    std::optional<std::string> profile_id = std::nullopt;
- 
 --- a/components/enterprise/browser/reporting/chrome_profile_request_generator.cc
 +++ b/components/enterprise/browser/reporting/chrome_profile_request_generator.cc
-@@ -355,18 +355,12 @@ void ChromeProfileRequestGenerator::OnAg
+@@ -359,18 +359,12 @@ void ChromeProfileRequestGenerator::OnAg
          profile_signals.built_in_dns_client_enabled);
      profile_signals_report->set_chrome_remote_desktop_app_blocked(
          profile_signals.chrome_remote_desktop_app_blocked);
@@ -3021,7 +2712,7 @@
  
 --- a/components/enterprise/browser/reporting/report_util.cc
 +++ b/components/enterprise/browser/reporting/report_util.cc
-@@ -96,25 +96,6 @@ em::SettingValue TranslateSettingValue(
+@@ -99,25 +99,6 @@ em::SettingValue TranslateSettingValue(
    }
  }
  
@@ -3047,7 +2738,7 @@
  em::ProfileSignalsReport::RealtimeUrlCheckMode TranslateRealtimeUrlCheckMode(
      enterprise_connectors::EnterpriseRealTimeUrlCheckMode mode) {
    switch (mode) {
-@@ -127,18 +108,6 @@ em::ProfileSignalsReport::RealtimeUrlChe
+@@ -130,18 +111,6 @@ em::ProfileSignalsReport::RealtimeUrlChe
    }
  }
  
@@ -3068,7 +2759,7 @@
      device_signals::AvProduct av_product) {
 --- a/components/enterprise/browser/reporting/report_util.h
 +++ b/components/enterprise/browser/reporting/report_util.h
-@@ -37,17 +37,10 @@ std::string ObfuscateFilePath(const std:
+@@ -38,17 +38,10 @@ std::string ObfuscateFilePath(const std:
  enterprise_management::SettingValue TranslateSettingValue(
      device_signals::SettingValue setting_value);
  
@@ -3115,7 +2806,7 @@
        analysis_config_->supported_tags[0].max_file_size;
 --- a/components/enterprise/connectors/core/cloud_content_scanning/files_request_handler_base.cc
 +++ b/components/enterprise/connectors/core/cloud_content_scanning/files_request_handler_base.cc
-@@ -240,20 +240,6 @@ void FilesRequestHandlerBase::MaybeTrack
+@@ -248,20 +248,6 @@ void FilesRequestHandlerBase::MaybeTrack
  void FilesRequestHandlerBase::FinishRequestEarly(
      std::unique_ptr<BinaryUploadRequest> request,
      ScanRequestUploadResult result) {
@@ -3138,7 +2829,7 @@
    if (request->digest().empty() && request->register_on_got_hash_callback_) {
 --- a/components/enterprise/connectors/core/cloud_content_scanning/multipart_uploader.cc
 +++ b/components/enterprise/connectors/core/cloud_content_scanning/multipart_uploader.cc
-@@ -309,10 +309,6 @@ void MultipartUploadRequest::SendRequest
+@@ -288,10 +288,6 @@ void MultipartUploadRequest::SendRequest
    resource_request->url = base_url_;
    resource_request->method = "POST";
    SetRequestHeaders(resource_request.get());
@@ -3149,9 +2840,9 @@
  
    switch (data_source_) {
      case STRING:
---- a/components/enterprise/connectors/core/cloud_content_scanning/resumable_uploader_base.cc
-+++ b/components/enterprise/connectors/core/cloud_content_scanning/resumable_uploader_base.cc
-@@ -413,10 +413,6 @@ void ResumableUploadRequestBase::SendMet
+--- a/components/enterprise/connectors/core/cloud_content_scanning/resumable_uploader.cc
++++ b/components/enterprise/connectors/core/cloud_content_scanning/resumable_uploader.cc
+@@ -425,10 +425,6 @@ void ResumableUploadRequest::SendMetadat
    resource_request->url = base_url_;
    resource_request->method = "POST";
    SetMetadataRequestHeaders(resource_request.get());
@@ -3216,7 +2907,7 @@
  
  base::ListValue ToListValue(const std::vector<std::string>& values) {
    base::ListValue list;
-@@ -132,16 +111,10 @@ void AddProfileSignals(
+@@ -135,16 +114,10 @@ void AddProfileSignals(
                     ToListValue(profile_signals.profile_affiliation_ids));
    signals_dict.Set(device_signals::names::kChromeRemoteDesktopAppBlocked,
                     profile_signals.chrome_remote_desktop_app_blocked);
@@ -3235,7 +2926,7 @@
                      profile_signals.profile_enrollment_domain);
 --- a/components/password_manager/core/browser/leak_detection/leak_detection_check_impl.cc
 +++ b/components/password_manager/core/browser/leak_detection/leak_detection_check_impl.cc
-@@ -313,12 +313,7 @@ bool LeakDetectionCheck::IsURLBlockedByP
+@@ -312,12 +312,7 @@ bool LeakDetectionCheck::IsURLBlockedByP
      const PrefService& prefs,
      const GURL& form_url,
      autofill::SavePasswordProgressLogger* logger) {
@@ -3249,30 +2940,9 @@
  }
  
  }  // namespace password_manager
---- a/components/safe_browsing/content/browser/browser_url_loader_throttle.cc
-+++ b/components/safe_browsing/content/browser/browser_url_loader_throttle.cc
-@@ -341,18 +341,6 @@ void BrowserURLLoaderThrottle::WillRedir
-   }
- 
-   // Make IP addresses from redirects available for later real-time URL checks.
--  if (!response_head.remote_endpoint.address().empty()) {
--    content::WebContents* web_contents = web_contents_getter_.Run();
--    if (web_contents) {
--      SafeBrowsingNavigationObserver* navigation_observer =
--          SafeBrowsingNavigationObserver::FromWebContents(web_contents);
--      if (navigation_observer) {
--        navigation_observer->RecordHostToIpMapping(
--            current_url_.GetHost(),
--            response_head.remote_endpoint.ToStringWithoutPort());
--      }
--    }
--  }
-   current_url_ = redirect_info->new_url;
- 
-   pending_sync_checks_++;
 --- a/components/safe_browsing/content/common/safe_browsing.mojom
 +++ b/components/safe_browsing/content/common/safe_browsing.mojom
-@@ -184,7 +184,6 @@ interface PhishingDetector {
+@@ -145,7 +145,6 @@ interface PhishingDetector {
  
  // Interface for setting a phishing model. This is scoped to an entire
  // RenderProcess.
@@ -3290,25 +2960,25 @@
 -    "client_side_detection_host_base.h",
      "credit_card_form_event.cc",
      "credit_card_form_event.h",
-     "database_manager_mechanism.cc",
+     "ping_manager/ping_manager.cc",
 @@ -25,8 +23,6 @@ source_set("browser") {
-     "url_checker_delegate.h",
-     "url_realtime_mechanism.cc",
-     "url_realtime_mechanism.h",
+     "url_checker/url_checker_delegate.h",
+     "url_checker/url_realtime_mechanism.cc",
+     "url_checker/url_realtime_mechanism.h",
 -    "user_population.cc",
 -    "user_population.h",
    ]
  
-   configs += [ "//build/config/compiler:wexit_time_destructors" ]
+   public_deps = [
 @@ -85,8 +81,6 @@ source_set("client_side_detection_servic
    sources = [
      "client_side_detection_feature_cache_base.cc",
      "client_side_detection_feature_cache_base.h",
 -    "client_side_detection_service_base.cc",
 -    "client_side_detection_service_base.h",
-     "client_side_phishing_model.cc",
-     "client_side_phishing_model.h",
-     "csd_model_type.h",
+   ]
+ 
+   public_deps = [
 --- a/components/safe_browsing/core/browser/db/hash_prefix_map.h
 +++ b/components/safe_browsing/core/browser/db/hash_prefix_map.h
 @@ -10,6 +10,7 @@
@@ -3317,11 +2987,11 @@
  
 +#include "base/task/sequenced_task_runner.h"
  #include "components/safe_browsing/core/browser/db/hash_prefix_container.h"
- #include "components/safe_browsing/core/browser/db/v4_protocol_manager_util.h"
+ #include "components/safe_browsing/core/browser/db/sb_protocol_manager_util.h"
  
 --- a/components/safe_browsing/core/browser/db/sb_local_database_manager.cc
 +++ b/components/safe_browsing/core/browser/db/sb_local_database_manager.cc
-@@ -386,12 +386,10 @@ void SBLocalDatabaseManager::CollectData
+@@ -387,12 +387,10 @@ void SBLocalDatabaseManager::CollectData
  SBLocalDatabaseManager::SBLocalDatabaseManager(
      base::PassKey<SBLocalDatabaseManager, SBLocalDatabaseManagerTest>,
      const base::FilePath& base_path,
@@ -3336,7 +3006,7 @@
                               std::move(task_runner_for_tests)) {}
 --- a/components/safe_browsing/core/browser/db/sb_local_database_manager.h
 +++ b/components/safe_browsing/core/browser/db/sb_local_database_manager.h
-@@ -57,7 +57,6 @@ class SBLocalDatabaseManager : public Sa
+@@ -56,7 +56,6 @@ class SBLocalDatabaseManager : public Sa
    SBLocalDatabaseManager(
        base::PassKey<SBLocalDatabaseManager, SBLocalDatabaseManagerTest>,
        const base::FilePath& base_path,
@@ -3346,7 +3016,7 @@
        scoped_refptr<base::SequencedTaskRunner> task_runner_for_tests);
 --- a/components/safe_browsing/core/browser/db/sb_protocol_manager_util.cc
 +++ b/components/safe_browsing/core/browser/db/sb_protocol_manager_util.cc
-@@ -231,82 +231,56 @@ PlatformType GetCurrentPlatformType() {
+@@ -240,82 +240,56 @@ PlatformType GetCurrentPlatformType() {
  }
  
  ListIdentifier GetChromeExtMalwareId() {
@@ -3441,7 +3111,7 @@
  }
  
  std::string GetUmaSuffixForStore(const base::FilePath& file_path) {
-@@ -317,7 +291,6 @@ std::string GetUmaSuffixForStore(const b
+@@ -326,7 +300,6 @@ std::string GetUmaSuffixForStore(const b
  }
  
  PrefixSize GetV5ListPrefixSize(const ListIdentifier& list_identifier) {
@@ -3449,7 +3119,7 @@
    return GetV5PrefixSizeForThreatType(list_identifier.sb_threat_type());
  }
  
-@@ -371,7 +344,6 @@ PrefixSize GetV5PrefixSizeForThreatType(
+@@ -380,7 +353,6 @@ PrefixSize GetV5PrefixSizeForThreatType(
  }
  
  std::string GetV5ListName(const ListIdentifier& list_identifier) {
@@ -3457,7 +3127,7 @@
    switch (list_identifier.sb_threat_type()) {
      case SBThreatType::SB_THREAT_TYPE_EXTENSION:
        return "mcrx-16b";
-@@ -545,7 +517,6 @@ ListIdentifier::ListIdentifier(PlatformT
+@@ -548,7 +520,6 @@ ListIdentifier::ListIdentifier(PlatformT
        threat_entry_type_(threat_entry_type),
        threat_type_(threat_type),
        uses_v5_api_(false) {
@@ -3465,7 +3135,7 @@
    CHECK(PlatformType_IsValid(platform_type), base::NotFatalUntil::M162);
    CHECK(ThreatEntryType_IsValid(threat_entry_type), base::NotFatalUntil::M162);
    CHECK(ThreatType_IsValid(threat_type), base::NotFatalUntil::M162);
-@@ -558,7 +529,6 @@ ListIdentifier::ListIdentifier(const Lis
+@@ -561,7 +532,6 @@ ListIdentifier::ListIdentifier(const Lis
  
  ListIdentifier::ListIdentifier(SBThreatType sb_threat_type)
      : sb_threat_type_(sb_threat_type), uses_v5_api_(true) {
@@ -3498,9 +3168,9 @@
  #include "components/safe_browsing/core/browser/db/sb_update_protocol_manager.h"
  #include "components/safe_browsing/core/common/proto/safebrowsingv5.pb.h"
 -#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+ #include "net/base/backoff_entry.h"
  
  class GURL;
- 
 --- a/components/safe_browsing/core/browser/hashprefix_realtime/hash_realtime_service.h
 +++ b/components/safe_browsing/core/browser/hashprefix_realtime/hash_realtime_service.h
 @@ -11,6 +11,7 @@
@@ -3521,30 +3191,7 @@
  #include "components/safe_browsing/core/common/utils.h"
  #include "google_apis/google_api_keys.h"
  #include "net/base/net_errors.h"
-@@ -124,21 +123,7 @@ constexpr net::NetworkTrafficAnnotationT
- bool IsEnabled(PrefService* pref_service,
-                std::optional<std::string> country,
-                bool are_background_lookups_allowed) {
--  // If this class has been created, it is already known that the session is not
--  // off-the-record, so |is_off_the_record| is passed through as false.
--  safe_browsing::hash_realtime_utils::HashRealTimeSelection
--      hash_realtime_selection =
--          safe_browsing::hash_realtime_utils::DetermineHashRealTimeSelection(
--              /*is_off_the_record=*/false, pref_service,
--              /*latest_country=*/country, /*log_usage_histograms=*/false,
--              /*are_background_lookups_allowed=*/
--              are_background_lookups_allowed);
--  return hash_realtime_selection ==
--             safe_browsing::hash_realtime_utils::HashRealTimeSelection::
--                 kHashRealTimeService ||
--         hash_realtime_selection ==
--             safe_browsing::hash_realtime_utils::HashRealTimeSelection::
--                 kHashRealTimeServiceBackgroundOnly;
-+  return false;
- }
- 
- GURL GetKeyFetchingUrl() {
-@@ -507,30 +492,9 @@ void OhttpKeyService::MaybeStartServerTr
+@@ -487,30 +486,9 @@ void OhttpKeyService::MaybeStartServerTr
  }
  
  void OhttpKeyService::PopulateKeyFromPref() {
@@ -3575,9 +3222,20 @@
  }
  
  void OhttpKeyService::Shutdown() {
+--- a/components/safe_browsing/core/browser/ping_manager/ping_manager.cc
++++ b/components/safe_browsing/core/browser/ping_manager/ping_manager.cc
+@@ -608,8 +608,6 @@ PingManager::ReportThreatDetailsResult P
+   SanitizeThreatDetailsReport(report);
+   if (!get_user_population_callback_.is_null()) {
+     *report->mutable_population() = get_user_population_callback_.Run();
+-    // TODO(crbug.com/372395685): Remove this post feature launch.
+-    GetExperimentStatus({&kLocalListsUseSBv5}, report->mutable_population());
+   }
+   if (!get_page_load_token_callback_.is_null()) {
+     ChromeUserPopulation::PageLoadToken token =
 --- a/components/safe_browsing/core/browser/realtime/chrome_enterprise_url_lookup_service.cc
 +++ b/components/safe_browsing/core/browser/realtime/chrome_enterprise_url_lookup_service.cc
-@@ -154,7 +154,7 @@ bool ChromeEnterpriseRealTimeUrlLookupSe
+@@ -176,7 +176,7 @@ bool ChromeEnterpriseRealTimeUrlLookupSe
  
  bool ChromeEnterpriseRealTimeUrlLookupService::CanCheckSafeBrowsingDb() const {
    // Check database if safe browsing is enabled.
@@ -3588,7 +3246,7 @@
  bool ChromeEnterpriseRealTimeUrlLookupService::
 --- a/components/safe_browsing/core/browser/realtime/url_lookup_service_base.cc
 +++ b/components/safe_browsing/core/browser/realtime/url_lookup_service_base.cc
-@@ -658,22 +658,6 @@ RealTimeUrlLookupServiceBase::GetResourc
+@@ -675,22 +675,6 @@ RealTimeUrlLookupServiceBase::GetResourc
  RTLookupRequest::LlamaForcedTriggerCapability
  RealTimeUrlLookupServiceBase::MaybeGetLlamaForcedTriggerCapability() const {
    auto model_type = IntelligentScanModelType::NOT_SUPPORTED;
@@ -3611,7 +3269,7 @@
    RTLookupRequest::LlamaForcedTriggerCapability capability;
    capability.set_supported_model_type(model_type);
    return capability;
-@@ -694,17 +678,6 @@ void RealTimeUrlLookupServiceBase::Start
+@@ -716,17 +700,6 @@ void RealTimeUrlLookupServiceBase::Start
    request->set_report_type(is_sampled_report ? RTLookupRequest::SAMPLED_REPORT
                                               : RTLookupRequest::FULL_REPORT);
    request->set_frame_type(RTLookupRequest::MAIN_FRAME);
@@ -3637,7 +3295,7 @@
  
 +#include <map>
 +
- #include "components/safe_browsing/core/browser/db/v4_protocol_manager_util.h"
+ #include "components/safe_browsing/core/browser/db/sb_protocol_manager_util.h"
  
  namespace safe_browsing {
 --- a/components/safe_browsing/core/browser/tailored_security_service/tailored_security_service.cc
@@ -3658,15 +3316,10 @@
      return;
    }
  
-@@ -530,25 +528,10 @@ void TailoredSecurityService::Shutdown()
+@@ -530,20 +528,10 @@ void TailoredSecurityService::Shutdown()
  }
  
  void TailoredSecurityService::TailoredSecurityTimestampUpdateCallback() {
--  // TODO(crbug.com/40925236): remove sync flow last user interaction pref.
--  prefs_->SetInteger(prefs::kTailoredSecuritySyncFlowLastUserInteractionState,
--                     TailoredSecurityRetryState::UNKNOWN);
--  prefs_->SetTime(prefs::kTailoredSecuritySyncFlowLastRunTime,
--                  base::Time::Now());
 -  // If this method fails, then a retry is needed. If it succeeds, the
 -  // ChromeTailoredSecurityService will set this value to NO_RETRY_NEEDED for
 -  // us.
@@ -3684,7 +3337,7 @@
  void TailoredSecurityService::SetCanQuery(bool can_query) {
    can_query_ = can_query;
    if (can_query) {
-@@ -568,13 +551,6 @@ bool TailoredSecurityService::IsResponsi
+@@ -563,13 +551,6 @@ bool TailoredSecurityService::IsResponsi
      return true;
    }
  
@@ -3737,12 +3390,64 @@
    }
    // sync_observer_ can be null in some embedders that don't support sync.
    if (sync_observer_) {
+--- a/components/safe_browsing/core/common/hashprefix_realtime/hash_realtime_utils.cc
++++ b/components/safe_browsing/core/common/hashprefix_realtime/hash_realtime_utils.cc
+@@ -30,14 +30,6 @@ bool HasGoogleChromeBranding() {
+ #endif
+ }
+ 
+-bool IsBackgroundLookupEligible(SafeBrowsingState safe_browsing_state,
+-                                bool are_background_lookups_allowed) {
+-  // Check feature flag after ESB check so that the Finch experiment
+-  // groups only include clients that can send sample pings.
+-  return safe_browsing_state == SafeBrowsingState::ENHANCED_PROTECTION &&
+-         are_background_lookups_allowed &&
+-         base::FeatureList::IsEnabled(kHashPrefixRealTimeLookupsSamplePing);
+-}
+ 
+ struct CommonRequirements {
+   // Whether the user's browser session and country location are eligible for
+@@ -68,7 +60,7 @@ CommonRequirements GetCommonRequirements
+               latest_country),
+       .eligible_for_safe_browsing_state = eligible_for_safe_browsing_state,
+       .allowed_by_policy =
+-          safe_browsing::AreHashPrefixRealTimeLookupsAllowedByPolicy(*prefs),
++          false,
+   };
+ }
+ }  // namespace
+@@ -258,25 +250,7 @@ HashRealTimeSelection DetermineHashRealT
+ bool AreOhttpKeyFetchesEnabled(PrefService* prefs,
+                                std::optional<std::string> latest_country,
+                                bool are_background_lookups_allowed) {
+-#if BUILDFLAG(IS_ANDROID)
+   return false;
+-#else
+-  // All prefs used in this method must match the ones returned by
+-  // |GetHashRealTimeSelectionConfiguringPrefs| so that consumers listening for
+-  // changes can receive them correctly.
+-  SafeBrowsingState safe_browsing_state =
+-      safe_browsing::GetSafeBrowsingState(*prefs);
+-  bool eligible_for_safe_browsing_state =
+-      safe_browsing_state == SafeBrowsingState::STANDARD_PROTECTION ||
+-      (safe_browsing_state == SafeBrowsingState::ENHANCED_PROTECTION &&
+-       base::FeatureList::IsEnabled(
+-           kHashPrefixRealTimeLookupsOhttpKeyServiceForEsb)) ||
+-      IsBackgroundLookupEligible(safe_browsing_state,
+-                                 are_background_lookups_allowed);
+-  return GetCommonRequirements(prefs, latest_country,
+-                               eligible_for_safe_browsing_state)
+-      .AreAllMet();
+-#endif
+ }
+ 
+ HashRealTimeSelectionConfiguringPrefs
 --- a/components/safe_browsing/core/common/visual_utils.h
 +++ b/components/safe_browsing/core/common/visual_utils.h
-@@ -7,7 +7,6 @@
- 
+@@ -8,7 +8,6 @@
  #include <string>
  
+ #include "build/build_config.h"
 -#include "components/safe_browsing/core/common/proto/client_model.pb.h"
  #include "components/safe_browsing/core/common/proto/csd.pb.h"
  #include "third_party/skia/include/core/SkBitmap.h"
@@ -3757,7 +3462,17 @@
  #include "components/security_interstitials/content/security_interstitial_controller_client.h"
  #include "components/security_interstitials/core/controller_client.h"
  #include "components/security_interstitials/core/metrics_helper.h"
-@@ -42,33 +41,7 @@ SSLBlockingPageBase::~SSLBlockingPageBas
+@@ -15,9 +14,6 @@
+ #include "ui/base/l10n/l10n_util.h"
+ 
+ namespace {
+-PrefService* GetPrefs(content::WebContents* web_contents) {
+-  return user_prefs::UserPrefs::Get(web_contents->GetBrowserContext());
+-}
+ }  // namespace
+ 
+ SSLBlockingPageBase::SSLBlockingPageBase(
+@@ -42,33 +38,7 @@ SSLBlockingPageBase::~SSLBlockingPageBas
  void SSLBlockingPageBase::OnInterstitialClosing() {}
  
  bool SSLBlockingPageBase::ShouldShowEnhancedProtectionMessage() {
@@ -3767,7 +3482,7 @@
 -  // Safe Browsing is not managed by policy AND
 -  // the user is not already in enhanced protection mode.
 -  if (!can_show_enhanced_protection_message_) {
-     return false;
+-    return false;
 -  }
 -
 -  const bool in_incognito =
@@ -3785,7 +3500,7 @@
 -    return false;
 -  }
 -  if (is_safe_browsing_managed) {
--    return false;
+     return false;
 -  }
 -  return true;
  }
@@ -3793,19 +3508,54 @@
  void SSLBlockingPageBase::PopulateEnhancedProtectionMessage(
 --- a/components/sync_preferences/common_syncable_prefs_database.cc
 +++ b/components/sync_preferences/common_syncable_prefs_database.cc
-@@ -422,9 +422,6 @@ constexpr auto kCommonSyncablePrefsAllow
-         {autofill::prefs::kAutofillPaymentCardBenefits,
+@@ -485,34 +485,6 @@ constexpr auto kCommonSyncablePrefsAllow
           {syncable_prefs_ids::kAutofillPaymentCardBenefits, syncer::PREFERENCES,
-           PrefSensitivity::kNone, MergeBehavior::kNone}},
+           PrefSensitivity::kNone, MergeBehavior::kNone,
+           WriteBehavior::kWriteToBoth}},
 -        {prefs::kSafeBrowsingEnhanced,
 -         {syncable_prefs_ids::kSafeBrowsingEnhanced, syncer::PREFERENCES,
--          PrefSensitivity::kNone, MergeBehavior::kNone}},
+-          PrefSensitivity::kNone, MergeBehavior::kNone,
+-          WriteBehavior::kWriteToBoth}},
+-        {prefs::kSafeBrowsingNoProtectionDisabledTimestamp,
+-         {syncable_prefs_ids::kSafeBrowsingNoProtectionDisabledTimestamp,
+-          syncer::PREFERENCES, PrefSensitivity::kNone, MergeBehavior::kNone,
+-          WriteBehavior::kWriteToBoth}},
+-        {prefs::kSafeBrowsingPreNoProtectionState,
+-         {syncable_prefs_ids::kSafeBrowsingPreNoProtectionState,
+-          syncer::PREFERENCES, PrefSensitivity::kNone, MergeBehavior::kNone,
+-          WriteBehavior::kWriteToBoth}},
+-        {prefs::kSafeBrowsingNoProtectionDisabledPermanently,
+-         {syncable_prefs_ids::kSafeBrowsingNoProtectionDisabledPermanently,
+-          syncer::PREFERENCES, PrefSensitivity::kNone, MergeBehavior::kNone,
+-          WriteBehavior::kWriteToBoth}},
+-        {prefs::kSafeBrowsingNoProtectionReminderDismissed,
+-         {syncable_prefs_ids::kSafeBrowsingNoProtectionReminderDismissed,
+-          syncer::PREFERENCES, PrefSensitivity::kNone, MergeBehavior::kNone,
+-          WriteBehavior::kWriteToBoth}},
+-        {prefs::kSafeBrowsingNoProtectionReminderLastShown,
+-         {syncable_prefs_ids::kSafeBrowsingNoProtectionReminderLastShown,
+-          syncer::PREFERENCES, PrefSensitivity::kNone, MergeBehavior::kNone,
+-          WriteBehavior::kWriteToBoth}},
+-        {prefs::kSafeBrowsingNoProtectionReminderCount,
+-         {syncable_prefs_ids::kSafeBrowsingNoProtectionReminderCount,
+-          syncer::PREFERENCES, PrefSensitivity::kNone, MergeBehavior::kNone,
+-          WriteBehavior::kWriteToBoth}},
  #if BUILDFLAG(IS_ANDROID)
          {autofill::prefs::kFacilitatedPaymentsPix,
           {syncable_prefs_ids::kFacilitatedPaymentsPix, syncer::PREFERENCES,
 --- a/content/browser/file_system_access/file_system_access_safe_move_helper.cc
 +++ b/content/browser/file_system_access/file_system_access_safe_move_helper.cc
-@@ -175,15 +175,8 @@ void FileSystemAccessSafeMoveHelper::Sta
+@@ -164,8 +164,7 @@ FileSystemAccessSafeMoveHelper::FileSyst
+       dest_url_(dest_url),
+       options_(options),
+       quarantine_connection_callback_(
+-          std::move(quarantine_connection_callback)),
+-      has_transient_user_activation_(has_transient_user_activation) {
++          std::move(quarantine_connection_callback)) {
+   if (auto* rfh = content::RenderFrameHost::FromID(context_.frame_id)) {
+     if (!outermost_main_frame_id_) {
+       outermost_main_frame_id_ = rfh->GetOutermostMainFrame()->GetGlobalId();
+@@ -190,15 +189,8 @@ void FileSystemAccessSafeMoveHelper::Sta
      return;
    }
  
@@ -3821,7 +3571,7 @@
  }
  
  void FileSystemAccessSafeMoveHelper::ComputeHashForSourceFile(
-@@ -222,46 +215,6 @@ bool FileSystemAccessSafeMoveHelper::Req
+@@ -237,42 +229,6 @@ bool FileSystemAccessSafeMoveHelper::Req
    return dest_url().type() != storage::kFileSystemTypeTemporary;
  }
  
@@ -3845,20 +3595,16 @@
 -    return;
 -  }
 -
--  content::GlobalRenderFrameHostId outermost_main_frame_id;
--  auto* rfh = content::RenderFrameHost::FromID(context_.frame_id);
--  if (rfh)
--    outermost_main_frame_id = rfh->GetOutermostMainFrame()->GetGlobalId();
--
 -  auto item = std::make_unique<FileSystemAccessWriteItem>();
 -  item->target_file_path = dest_url().path();
 -  item->full_path = source_url().path();
 -  item->sha256_hash = hash;
 -  item->size = size;
 -  item->frame_url = context_.url;
--  item->outermost_main_frame_id = outermost_main_frame_id;
+-  item->outermost_main_frame_id = outermost_main_frame_id_;
 -  item->initiating_frame_id = context_.frame_id;
 -  item->has_user_gesture = has_transient_user_activation_;
+-  item->web_contents = web_contents_;
 -  manager_->permission_context()->PerformAfterWriteChecks(
 -      std::move(item), context_.frame_id,
 -      base::BindOnce(&FileSystemAccessSafeMoveHelper::DidAfterWriteCheck,
@@ -3870,7 +3616,7 @@
    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 --- a/content/browser/file_system_access/file_system_access_safe_move_helper.h
 +++ b/content/browser/file_system_access/file_system_access_safe_move_helper.h
-@@ -60,9 +60,6 @@ class CONTENT_EXPORT FileSystemAccessSaf
+@@ -63,9 +63,6 @@ class CONTENT_EXPORT FileSystemAccessSaf
   private:
    SEQUENCE_CHECKER(sequence_checker_);
  
@@ -3880,9 +3626,19 @@
    void DidAfterWriteCheck(
        FileSystemAccessPermissionContext::AfterWriteCheckResult result);
    void DidFileSkipQuarantine(base::File::Error result);
+@@ -105,9 +102,6 @@ class CONTENT_EXPORT FileSystemAccessSaf
+   download::QuarantineConnectionCallback quarantine_connection_callback_
+       GUARDED_BY_CONTEXT(sequence_checker_);
+ 
+-  bool has_transient_user_activation_ GUARDED_BY_CONTEXT(sequence_checker_) =
+-      false;
+-
+   FileSystemAccessSafeMoveHelperCallback callback_
+       GUARDED_BY_CONTEXT(sequence_checker_);
+ 
 --- a/extensions/browser/api/declarative_net_request/declarative_net_request_api.cc
 +++ b/extensions/browser/api/declarative_net_request/declarative_net_request_api.cc
-@@ -134,13 +134,6 @@ DeclarativeNetRequestUpdateDynamicRulesF
+@@ -144,13 +144,6 @@ DeclarativeNetRequestUpdateDynamicRulesF
      return RespondNow(NoArguments());
    }
  
@@ -3896,7 +3652,7 @@
  
    auto* rules_monitor_service =
        declarative_net_request::RulesMonitorService::Get(browser_context());
-@@ -249,13 +242,6 @@ DeclarativeNetRequestUpdateSessionRulesF
+@@ -259,13 +252,6 @@ DeclarativeNetRequestUpdateSessionRulesF
      return RespondNow(NoArguments());
    }
  
@@ -3927,10 +3683,10 @@
        return RespondNow(Error(std::move(error)));
 --- a/extensions/browser/api/web_request/extension_web_request_event_router.cc
 +++ b/extensions/browser/api/web_request/extension_web_request_event_router.cc
-@@ -1070,14 +1070,6 @@ int WebRequestEventRouter::OnBeforeReque
-           DCHECK(action.redirect_url);
+@@ -1076,14 +1076,6 @@ int WebRequestEventRouter::OnBeforeReque
            OnDNRActionMatched(browser_context, *request, action);
-           *new_url = GetNewUrl(action.redirect_url.value(), browser_context);
+           *new_url = GetNewUrl(action.extension_id, action.redirect_url.value(),
+                                browser_context);
 -          // Collect redirect action data for the Extension Telemetry Service.
 -          if (action.type == DNRRequestAction::Type::REDIRECT) {
 -            ExtensionsBrowserClient::Get()
@@ -3944,7 +3700,7 @@
            return net::OK;
 --- a/extensions/browser/blocklist.cc
 +++ b/extensions/browser/blocklist.cc
-@@ -192,21 +192,8 @@ Blocklist::~Blocklist() = default;
+@@ -190,21 +190,8 @@ Blocklist::~Blocklist() = default;
  void Blocklist::GetBlocklistedIDs(const std::set<ExtensionId>& ids,
                                    GetBlocklistedIDsCallback callback) {
    DCHECK_CURRENTLY_ON(BrowserThread::UI);
@@ -3992,7 +3748,7 @@
  }
 --- a/extensions/browser/extension_registrar.cc
 +++ b/extensions/browser/extension_registrar.cc
-@@ -892,119 +892,27 @@ void ExtensionRegistrar::UnblockAllExten
+@@ -893,119 +893,27 @@ void ExtensionRegistrar::UnblockAllExten
  
  void ExtensionRegistrar::OnBlocklistStateRemoved(
      const std::string& extension_id) {
@@ -4114,7 +3870,23 @@
  void ExtensionRegistrar::OnUnpackedExtensionReloadFailed(
 --- a/extensions/browser/updater/update_service.cc
 +++ b/extensions/browser/updater/update_service.cc
-@@ -131,13 +131,6 @@ void UpdateService::OnCrxStateChange(Upd
+@@ -106,15 +106,10 @@ void UpdateService::OnCrxStateChange(Upd
+                                      const update_client::CrxUpdateItem& item) {
+   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+ 
+-  // Custom attributes can only be sent for NOT_UPDATED/UPDATE_FOUND events.
+-  bool should_perform_action_on_omaha_attributes = false;
+-
+   switch (item.state) {
+     case update_client::ComponentState::kUpToDate:
+-      should_perform_action_on_omaha_attributes = true;
+       break;
+     case update_client::ComponentState::kCanUpdate:
+-      should_perform_action_on_omaha_attributes = true;
+       if (update_found_callback) {
+         update_found_callback.Run(item.id, item.next_version);
+       }
+@@ -131,13 +126,6 @@ void UpdateService::OnCrxStateChange(Upd
        break;
    }
  

@@ -1,6 +1,6 @@
 --- a/chrome/app/chrome_command_ids.h
 +++ b/chrome/app/chrome_command_ids.h
-@@ -182,6 +182,7 @@
+@@ -179,6 +179,7 @@
  #define IDC_CUT                         36000
  #define IDC_COPY                        36001
  #define IDC_PASTE                       36003
@@ -18,7 +18,7 @@
  #define IDC_CONTENT_CONTEXT_PASTE 50152
 --- a/chrome/app/generated_resources.grd
 +++ b/chrome/app/generated_resources.grd
-@@ -1574,6 +1574,9 @@ are declared in tools/grit/grit_args.gni
+@@ -1505,6 +1505,9 @@ are declared in tools/grit/grit_args.gni
            <message name="IDS_PASTE" desc="The text label of the Paste menu item" meaning="'Paste' menu command in sentence case">
              &amp;Paste
            </message>
@@ -28,7 +28,7 @@
            <message name="IDS_DELETE" desc="The text label of the Delete menu item (which deletes selected text without copying to clipboard)">
              &amp;Delete
            </message>
-@@ -1677,6 +1680,9 @@ are declared in tools/grit/grit_args.gni
+@@ -1583,6 +1586,9 @@ are declared in tools/grit/grit_args.gni
            <message name="IDS_PASTE" desc="In Title Case: The text label of the Paste menu item" meaning="'Paste' menu command for Mac">
              &amp;Paste
            </message>
@@ -40,23 +40,23 @@
            </message>
 --- a/chrome/browser/renderer_context_menu/render_view_context_menu.cc
 +++ b/chrome/browser/renderer_context_menu/render_view_context_menu.cc
-@@ -660,13 +660,14 @@ int UmaEnumForCommand(int key, UmaEnumId
-        {IDC_SPELLCHECK_REMOVE_FROM_DICTIONARY, 167},
-        {IDC_CONTENT_CONTEXT_SAVE_TO_MEMORY_BANKS, 168},
-        {IDC_CONTENT_CONTEXT_OPENLINK_ISOLATED, 169},
-+       {IDC_CONTENT_CONTEXT_FORCE_PASTE, 170},
+@@ -708,13 +708,14 @@ int UmaEnumForCommand(int key, UmaEnumId
+        {IDC_CONTENT_CONTEXT_GLIC_SMART_SUGGESTION, 172},
+        {IDC_CONTENT_CONTEXT_INDIGO, 173},
+        {IDC_CONTENT_CONTEXT_BROWSE_MEMORY_BANKS, 174},
++       {IDC_CONTENT_CONTEXT_FORCE_PASTE, 175},
         // To add new items:
         //   - Add one more line above this comment block, using the UMA value
         //     from the line below this comment block.
         //   - Increment the UMA value in that latter line.
         //   - Add the new item to the RenderViewContextMenuItem enum in
         //     tools/metrics/histograms/metadata/ui/enums.xml.
--       {kUmaMaxValueKey, 170}});
-+       {kUmaMaxValueKey, 171}});
+-       {kUmaMaxValueKey, 175}});
++       {kUmaMaxValueKey, 176}});
    // LINT.ThenChange(//tools/metrics/histograms/metadata/ui/enums.xml:RenderViewContextMenuItem)
  
    // LINT.IfChange(ContextMenuOptionDesktop)
-@@ -3042,6 +3043,8 @@ void RenderViewContextMenu::AppendOtherE
+@@ -3195,6 +3196,8 @@ void RenderViewContextMenu::AppendOtherE
      menu_model_.AddItemWithStringId(IDC_CONTENT_CONTEXT_PASTE_AND_MATCH_STYLE,
                                      IDS_CONTENT_CONTEXT_PASTE_AND_MATCH_STYLE);
    }
@@ -65,7 +65,7 @@
  
  #if BUILDFLAG(IS_CHROMEOS)
    // Insert a submenu of clipboard history descriptors.
-@@ -3507,6 +3510,7 @@ bool RenderViewContextMenu::IsCommandIdE
+@@ -3711,6 +3714,7 @@ bool RenderViewContextMenu::IsCommandIdE
        return IsPasteEnabled();
  
      case IDC_CONTENT_CONTEXT_PASTE_AND_MATCH_STYLE:
@@ -73,7 +73,7 @@
        return IsPasteAndMatchStyleEnabled();
  
      case IDC_CONTENT_CONTEXT_DELETE:
-@@ -4103,6 +4107,10 @@ void RenderViewContextMenu::ExecuteComma
+@@ -4337,6 +4341,10 @@ void RenderViewContextMenu::ExecuteComma
        source_web_contents_->PasteAndMatchStyle();
        break;
  
@@ -86,9 +86,9 @@
        break;
 --- a/chrome/browser/ui/browser_command_controller.cc
 +++ b/chrome/browser/ui/browser_command_controller.cc
-@@ -1058,6 +1058,9 @@ void BrowserCommandController::HandleCom
-     case IDC_SHARING_HUB_SCREENSHOT:
-       ScreenshotCapture(browser_);
+@@ -1105,6 +1105,9 @@ void BrowserCommandController::HandleCom
+     case IDC_SHOW_TTC_MENU:
+       ShowTtcMenuItem(browser_);
        break;
 +    case IDC_FORCE_PASTE:
 +      ForcePaste(browser_);
@@ -96,8 +96,8 @@
  
      // Clipboard commands
      case IDC_CUT:
-@@ -2057,6 +2060,7 @@ void BrowserCommandController::InitComma
-   UpdateGlicState();
+@@ -2153,6 +2156,7 @@ void BrowserCommandController::InitComma
+   }
  
    // Initialize other commands whose state changes based on various conditions.
 +  command_updater_->UpdateCommandEnabled(IDC_FORCE_PASTE, true);
@@ -106,10 +106,10 @@
    UpdateCommandsForBookmarkEditing();
 --- a/chrome/browser/ui/browser_commands.cc
 +++ b/chrome/browser/ui/browser_commands.cc
-@@ -189,10 +189,12 @@
+@@ -199,10 +199,12 @@
+ #include "components/zoom/page_zoom.h"
  #include "components/zoom/zoom_controller.h"
  #include "content/public/browser/browsing_data_remover.h"
- #include "content/public/browser/child_process_security_policy.h"
 +#include "content/public/browser/clipboard_types.h"
  #include "content/public/browser/devtools_agent_host.h"
  #include "content/public/browser/navigation_controller.h"
@@ -119,7 +119,7 @@
  #include "content/public/browser/render_view_host.h"
  #include "content/public/browser/render_widget_host_view.h"
  #include "content/public/browser/web_contents.h"
-@@ -658,6 +660,19 @@ using content::WebContents;
+@@ -660,6 +662,19 @@ using content::WebContents;
  namespace chrome {
  namespace {
  
@@ -139,7 +139,7 @@
  #if BUILDFLAG(ENABLE_EXTENSIONS)
  const extensions::Extension* GetExtensionForBrowser(
      BrowserWindowInterface* browser) {
-@@ -2912,6 +2927,30 @@ bool CanCopyUrl(BrowserWindowInterface*
+@@ -2996,6 +3011,30 @@ bool CanCopyUrl(BrowserWindowInterface*
           !sharing_hub::SharingIsDisabledByPolicy(browser->GetProfile());
  }
  
@@ -172,7 +172,7 @@
  }
 --- a/chrome/browser/ui/browser_commands.h
 +++ b/chrome/browser/ui/browser_commands.h
-@@ -357,6 +357,8 @@ void CopyURL(BrowserWindowInterface* bro
+@@ -374,6 +374,8 @@ void CopyURL(BrowserWindowInterface* bro
               content::WebContents* web_contents);
  void CopyURLs(const std::vector<content::WebContents*>& web_contentses);
  bool CanCopyUrl(BrowserWindowInterface* browser);
@@ -181,38 +181,19 @@
  // Returns true if the browser window is for a web app or custom tab.
  bool IsWebAppOrCustomTab(const BrowserWindowInterface* browser);
  // Moves the WebContents of a hosted app Browser to a tabbed Browser. Returns
---- a/chrome/browser/ui/browser_shortcuts/browser_shortcut_metadata.cc
-+++ b/chrome/browser/ui/browser_shortcuts/browser_shortcut_metadata.cc
-@@ -82,6 +82,8 @@ std::optional<BrowserShortcutCommandLabe
-       return Label(IDS_SHORTCUT_COMMAND_BACK);
-     case IDC_FORWARD:
-       return Label(IDS_SHORTCUT_COMMAND_FORWARD);
-+    case IDC_FORCE_PASTE:
-+      return Label(IDS_FORCE_PASTE);
-     case IDC_HOME:
-       return Label(IDS_SHORTCUT_COMMAND_HOME);
-     case IDC_RELOAD:
-@@ -310,6 +312,7 @@ std::vector<int> GetBrowserShortcutComma
- 
-   commands.push_back(ShouldUseCopyPageUrlLabel(prefs) ? IDC_DEV_TOOLS_INSPECT
-                                                       : IDC_COPY_URL);
-+  commands.push_back(IDC_FORCE_PASTE);
-   commands.push_back(IDC_DUPLICATE_TAB);
- #if !BUILDFLAG(IS_MAC)
-   commands.push_back(IDC_EXIT);
 --- a/tools/metrics/histograms/metadata/ui/enums.xml
 +++ b/tools/metrics/histograms/metadata/ui/enums.xml
-@@ -427,6 +427,7 @@ chromium-metrics-reviews@google.com.
-   <int value="167" label="IDC_SPELLCHECK_REMOVE_FROM_DICTIONARY"/>
-   <int value="168" label="IDC_CONTENT_CONTEXT_SAVE_TO_MEMORY_BANKS"/>
-   <int value="169" label="IDC_CONTENT_CONTEXT_OPENLINK_ISOLATED"/>
-+  <int value="170" label="IDC_CONTENT_CONTEXT_FORCE_PASTE"/>
+@@ -453,6 +453,7 @@ chromium-metrics-reviews@google.com.
+   <int value="172" label="IDC_CONTENT_CONTEXT_GLIC_SMART_SUGGESTION"/>
+   <int value="173" label="IDC_CONTENT_CONTEXT_INDIGO"/>
+   <int value="174" label="IDC_CONTENT_CONTEXT_BROWSE_MEMORY_BANKS"/>
++  <int value="175" label="IDC_CONTENT_CONTEXT_FORCE_PASTE"/>
  </enum>
  
  <!-- LINT.ThenChange(//chrome/browser/renderer_context_menu/render_view_context_menu.cc:RenderViewContextMenuItem) -->
 --- a/content/browser/web_contents/web_contents_impl.cc
 +++ b/content/browser/web_contents/web_contents_impl.cc
-@@ -7103,6 +7103,12 @@ void WebContentsImpl::Replace(const std:
+@@ -7394,6 +7394,12 @@ void WebContentsImpl::Replace(const std:
    input_handler->Replace(word);
  }
  
@@ -227,7 +208,7 @@
    auto* input_handler = GetFocusedFrameWidgetInputHandler();
 --- a/content/browser/web_contents/web_contents_impl.h
 +++ b/content/browser/web_contents/web_contents_impl.h
-@@ -551,6 +551,7 @@ class CONTENT_EXPORT WebContentsImpl
+@@ -553,6 +553,7 @@ class CONTENT_EXPORT WebContentsImpl
    void ScrollToTopOfDocument() override;
    void ScrollToBottomOfDocument() override;
    void Replace(const std::u16string& word) override;
@@ -237,7 +218,7 @@
    void ExecuteCustomContextMenuCommand(int action,
 --- a/content/public/browser/web_contents.h
 +++ b/content/public/browser/web_contents.h
-@@ -1225,6 +1225,9 @@ class WebContents : public PageNavigator
+@@ -1229,6 +1229,9 @@ class WebContents : public PageNavigator
    // Replaces the currently selected word or a word around the cursor.
    virtual void Replace(const std::u16string& word) = 0;
  
