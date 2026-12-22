@@ -1,0 +1,93 @@
+--- a/chrome/browser/ui/views/tabs/common/BUILD.gn
++++ b/chrome/browser/ui/views/tabs/common/BUILD.gn
+@@ -149,6 +149,7 @@ source_set("impl") {
+     "//chrome/browser/ui/views/tabs/horizontal",
+     "//chrome/browser/ui/views/tabs/shared",
+     "//chrome/browser/ui/views/tabs/tab",
++    "//chrome/browser/ui/views/tabs/tab_tree",
+     "//chrome/browser/ui/views/tabs/vertical",
+     "//chrome/browser/ui/views/toolbar",
+     "//chrome/browser/ui/window_metadata",
+--- a/chrome/browser/ui/views/tabs/common/tab_strip_view.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_strip_view.cc
+@@ -36,6 +36,7 @@
+ #include "chrome/browser/ui/views/tabs/horizontal/horizontal_tab_strip_overflow_indicator_view.h"
+ #include "chrome/browser/ui/views/tabs/horizontal/tab_scroll_button_container.h"
+ #include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h"
++#include "chrome/browser/ui/views/tabs/tab_tree/tab_tree_view.h"
+ #include "chrome/browser/ui/views/tabs/vertical/vertical_tab_strip_scroll_bar.h"
+ #include "chrome/common/pref_names.h"
+ #include "components/prefs/pref_service.h"
+@@ -251,6 +252,14 @@ TabStripView::TabStripView(TabCollectionNode* collection_node)
+       views::ScrollView::ScrollWithLayers::kEnabled));
+   SetScrollViewProperties(unpinned_tabs_scroll_view_);
+ 
++  if (orientation_ == TabStripOrientation::kVertical) {
++    if (auto tab_tree_view = tab_tree::TabTreeView::MaybeCreate(
++            collection_node_->GetController()->GetBrowserView()->browser())) {
++      tab_tree_view_ = AddChildView(std::move(tab_tree_view));
++      unpinned_tabs_scroll_view_->SetVisible(false);
++    }
++  }
++
+   if (orientation_ == TabStripOrientation::kHorizontal) {
+     unpinned_tab_scroll_type_recorder_ =
+         std::make_unique<tabs::UnpinnedTabScrollTypeRecorder>(
+--- a/chrome/browser/ui/views/tabs/common/tab_strip_view.h
++++ b/chrome/browser/ui/views/tabs/common/tab_strip_view.h
+@@ -69,6 +69,9 @@ class TabStripView final : public views::View,
+     return unpinned_tabs_scroll_view_;
+   }
+ 
++  // Shown instead of the unpinned tabs if not null.
++  views::View* tab_tree_view() const { return tab_tree_view_; }
++
+   // Returns `scroll_view`'s local bounds (mirrored for RTL) inset by any
+   // active horizontal overflow indicator opaque regions or seam padding.
+   gfx::Rect GetScrollViewUnmaskedBounds(
+@@ -194,6 +197,7 @@ class TabStripView final : public views::View,
+       pinned_right_overflow_indicator_ = nullptr;
+   raw_ptr<views::Separator> tabs_separator_ = nullptr;
+   raw_ptr<views::ScrollView> unpinned_tabs_scroll_view_ = nullptr;
++  raw_ptr<views::View> tab_tree_view_ = nullptr;
+   raw_ptr<UnpinnedTabContainerView> unpinned_tabs_container_view_ = nullptr;
+   raw_ptr<HorizontalTabStripOverflowIndicatorView>
+       unpinned_left_overflow_indicator_ = nullptr;
+--- a/chrome/browser/ui/views/tabs/common/tab_strip_view_layout.cc
++++ b/chrome/browser/ui/views/tabs/common/tab_strip_view_layout.cc
+@@ -279,8 +279,12 @@ views::ProposedLayout TabStripViewLayout::CalculateVerticalLayout(
+       pinned_tabs_scroll_view
+           ->GetPreferredSize(pinned_tab_container_size_bounds)
+           .height();
++  // The tab tree covers the unpinned tabs, which stay laid out for drags.
++  views::View* const tab_tree_view = tab_strip_view->tab_tree_view();
+   const int unpinned_preferred_height =
+-      unpinned_tabs_scroll_view->GetPreferredSize(size_bounds).height();
++      (tab_tree_view ? tab_tree_view : unpinned_tabs_scroll_view)
++          ->GetPreferredSize(size_bounds)
++          .height();
+ 
+   // Without unpinned tabs, the pins are spaced from the new tab button, which
+   // already has a gap above it.
+@@ -342,6 +346,11 @@ views::ProposedLayout TabStripViewLayout::CalculateVerticalLayout(
+   layouts.child_layouts.emplace_back(unpinned_tabs_scroll_view,
+                                      unpinned_tabs_scroll_view->GetVisible(),
+                                      unpinned_container_bounds);
++  if (tab_tree_view) {
++    layouts.child_layouts.emplace_back(tab_tree_view,
++                                       tab_tree_view->GetVisible(),
++                                       unpinned_container_bounds);
++  }
+ 
+   layouts.host_size = gfx::Size(size_bounds.width().value(),
+                                 unpinned_container_bounds.bottom());
+--- a/chrome/test/BUILD.gn
++++ b/chrome/test/BUILD.gn
+@@ -3502,6 +3502,7 @@ test("unit_tests") {
+       "//chrome/browser/ui/views/tabs:unit_tests",
+       "//chrome/browser/ui/views/tabs/hovercard:unit_tests",
+       "//chrome/browser/ui/views/tabs/tab:unit_tests",
++      "//chrome/browser/ui/views/tabs/tab_tree:unit_tests",
+       "//chrome/browser/ui/views/translate:unit_tests",
+       "//chrome/browser/ui/views/web_apps:unit_tests",
+       "//chrome/browser/ui/views/web_apps/isolated_web_apps:unit_tests",

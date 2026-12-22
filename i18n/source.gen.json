@@ -2011,6 +2011,144 @@
     "message": "Temporary <ph name=\"TAG\">$1<ex>3F9A</ex></ph>"
   },
   {
+    "name": "IDS_TAB_TREE_ACCESSIBLE_NAME",
+    "source": "chrome/app/helium_tab_tree_strings.grdp",
+    "context": "The accessible name of the list that shows tabs as a tree.",
+    "message": "Tab tree"
+  },
+  {
+    "name": "IDS_TAB_TREE_PANEL_NAME",
+    "source": "chrome/app/helium_tab_tree_strings.grdp",
+    "context": "The name of a panel, which is a separate list of tabs in the sidebar. Panels are numbered.",
+    "message": "Panel <ph name=\"PANEL_NUMBER\">$1<ex>2</ex></ph>"
+  },
+  {
+    "name": "IDS_TAB_TREE_UNNAMED_GROUP",
+    "source": "chrome/app/helium_tab_tree_strings.grdp",
+    "context": "Shown in place of the name of a tab group that has none.",
+    "message": "Unnamed group"
+  },
+  {
+    "name": "IDS_TAB_TREE_EXPAND",
+    "source": "chrome/app/helium_tab_tree_strings.grdp",
+    "context": "The tooltip of the button that shows the tabs inside a tab or tab group.",
+    "message": "Expand"
+  },
+  {
+    "name": "IDS_TAB_TREE_COLLAPSE",
+    "source": "chrome/app/helium_tab_tree_strings.grdp",
+    "context": "The tooltip of the button that hides the tabs inside a tab or tab group.",
+    "message": "Collapse"
+  },
+  {
+    "name": "IDS_TAB_TREE_NEW_CHILD_TAB",
+    "source": "chrome/app/helium_tab_tree_strings.grdp",
+    "context": "The label of the tab context menu item that opens a new tab nested under the tab.",
+    "message": "New child tab"
+  },
+  {
+    "name": "IDS_TAB_TREE_WRAP_IN_GROUP",
+    "source": "chrome/app/helium_tab_tree_strings.grdp",
+    "context": "The label of the context menu item that puts a tab or tab group in a new tab group.",
+    "message": "Put in new group"
+  },
+  {
+    "name": "IDS_TAB_TREE_RENAME_GROUP",
+    "source": "chrome/app/helium_tab_tree_strings.grdp",
+    "context": "The label of the tab group context menu item that renames the group.",
+    "message": "Rename group"
+  },
+  {
+    "name": "IDS_TAB_TREE_NEST",
+    "source": "chrome/app/helium_tab_tree_strings.grdp",
+    "context": "The label of the context menu item that moves a tab or tab group into the one above it.",
+    "message": "Move into item above"
+  },
+  {
+    "name": "IDS_TAB_TREE_UNNEST",
+    "source": "chrome/app/helium_tab_tree_strings.grdp",
+    "context": "The label of the context menu item that moves a tab or tab group out of the one it is in.",
+    "message": "Move out one level"
+  },
+  {
+    "name": "IDS_TAB_TREE_MOVE_TO_PANEL",
+    "source": "chrome/app/helium_tab_tree_strings.grdp",
+    "context": "The label of the context menu submenu that lists the panels to move a tab or tab group to.",
+    "message": "Move to panel"
+  },
+  {
+    "name": "IDS_TAB_TREE_NEW_PANEL",
+    "source": "chrome/app/helium_tab_tree_strings.grdp",
+    "context": "The label of the button and context menu item that add a panel.",
+    "message": "New panel"
+  },
+  {
+    "name": "IDS_TAB_TREE_REMOVE_PANEL",
+    "source": "chrome/app/helium_tab_tree_strings.grdp",
+    "context": "The label of the context menu item that removes a panel. Its tabs move to another panel.",
+    "message": "Remove panel"
+  },
+  {
+    "name": "IDS_TAB_TREE_CLOSE_BRANCH",
+    "source": "chrome/app/helium_tab_tree_strings.grdp",
+    "context": "The label of the tab context menu item that closes a tab and all tabs nested under it.",
+    "message": "Close tab and children"
+  },
+  {
+    "name": "IDS_TAB_TREE_NEW_CHILD_TAB",
+    "source": "chrome/app/helium_tab_tree_strings.grdp",
+    "context": "In Title Case: The label of the tab context menu item that opens a new tab nested under the tab.",
+    "message": "New Child Tab"
+  },
+  {
+    "name": "IDS_TAB_TREE_WRAP_IN_GROUP",
+    "source": "chrome/app/helium_tab_tree_strings.grdp",
+    "context": "In Title Case: The label of the context menu item that puts a tab or tab group in a new tab group.",
+    "message": "Put in New Group"
+  },
+  {
+    "name": "IDS_TAB_TREE_RENAME_GROUP",
+    "source": "chrome/app/helium_tab_tree_strings.grdp",
+    "context": "In Title Case: The label of the tab group context menu item that renames the group.",
+    "message": "Rename Group"
+  },
+  {
+    "name": "IDS_TAB_TREE_NEST",
+    "source": "chrome/app/helium_tab_tree_strings.grdp",
+    "context": "In Title Case: The label of the context menu item that moves a tab or tab group into the one above it.",
+    "message": "Move Into Item Above"
+  },
+  {
+    "name": "IDS_TAB_TREE_UNNEST",
+    "source": "chrome/app/helium_tab_tree_strings.grdp",
+    "context": "In Title Case: The label of the context menu item that moves a tab or tab group out of the one it is in.",
+    "message": "Move Out One Level"
+  },
+  {
+    "name": "IDS_TAB_TREE_MOVE_TO_PANEL",
+    "source": "chrome/app/helium_tab_tree_strings.grdp",
+    "context": "In Title Case: The label of the context menu submenu that lists the panels to move a tab or tab group to.",
+    "message": "Move to Panel"
+  },
+  {
+    "name": "IDS_TAB_TREE_NEW_PANEL",
+    "source": "chrome/app/helium_tab_tree_strings.grdp",
+    "context": "In Title Case: The label of the button and context menu item that add a panel.",
+    "message": "New Panel"
+  },
+  {
+    "name": "IDS_TAB_TREE_REMOVE_PANEL",
+    "source": "chrome/app/helium_tab_tree_strings.grdp",
+    "context": "In Title Case: The label of the context menu item that removes a panel. Its tabs move to another panel.",
+    "message": "Remove Panel"
+  },
+  {
+    "name": "IDS_TAB_TREE_CLOSE_BRANCH",
+    "source": "chrome/app/helium_tab_tree_strings.grdp",
+    "context": "In Title Case: The label of the tab context menu item that closes a tab and all tabs nested under it.",
+    "message": "Close Tab and Children"
+  },
+  {
     "name": "IDS_HELIUM_ONBOARDING_PAGE_TITLE",
     "source": "components/helium_onboarding/helium_onboarding_strings.grdp",
     "context": "The title of the Helium setup onboarding page.",

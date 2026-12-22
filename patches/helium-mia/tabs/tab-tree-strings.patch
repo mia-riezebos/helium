@@ -1,0 +1,21 @@
+--- a/chrome/app/generated_resources.grd
++++ b/chrome/app/generated_resources.grd
+@@ -370,6 +370,8 @@ are declared in tools/grit/grit_args.gni.
+ 
+       <part file="../../brave/app/containers_strings.grdp" />
+ 
++      <part file="helium_tab_tree_strings.grdp" />
++
+       <!-- Strings that are only used when VR devices are supported -->
+       <if expr="enable_vr">
+         <part file="vr_strings.grdp" />
+--- a/chrome/app/generated_resources.grd.gritdeps
++++ b/chrome/app/generated_resources.grd.gritdeps
+@@ -12,6 +12,7 @@ chrome/app/chromeos_strings.grdp
+ chrome/app/extensions_strings.grdp
+ chrome/app/glic_strings.grdp
+ chrome/app/gmc_strings.grdp
++chrome/app/helium_tab_tree_strings.grdp
+ chrome/app/media_live_preview_strings.grdp
+ chrome/app/media_router_strings.grdp
+ chrome/app/nearby_share_strings.grdp

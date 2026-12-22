@@ -500,3 +500,5 @@ helium/windows/updater/update-notifications.patch
 helium-mia/mcp/enable-webmcp-by-default.patch
 helium-mia/tabs/tab-organizer.patch
 helium-mia/tabs/session-data.patch
+helium-mia/tabs/tab-tree-strings.patch
+helium-mia/tabs/tab-tree-view.patch

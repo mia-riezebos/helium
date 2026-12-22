@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 The Helium Authors
+     You can use, redistribute, and/or modify this source code under
+     the terms of the GPL-3.0 license that can be found in the LICENSE file. -->
+<!-- Strings of the tab tree in the vertical tab strip. -->
+<grit-part>
+  <message name="IDS_TAB_TREE_ACCESSIBLE_NAME" desc="The accessible name of the list that shows tabs as a tree.">
+    Tab tree
+  </message>
+  <message name="IDS_TAB_TREE_PANEL_NAME" desc="The name of a panel, which is a separate list of tabs in the sidebar. Panels are numbered.">
+    Panel <ph name="PANEL_NUMBER">$1<ex>2</ex></ph>
+  </message>
+  <message name="IDS_TAB_TREE_UNNAMED_GROUP" desc="Shown in place of the name of a tab group that has none.">
+    Unnamed group
+  </message>
+  <message name="IDS_TAB_TREE_EXPAND" desc="The tooltip of the button that shows the tabs inside a tab or tab group.">
+    Expand
+  </message>
+  <message name="IDS_TAB_TREE_COLLAPSE" desc="The tooltip of the button that hides the tabs inside a tab or tab group.">
+    Collapse
+  </message>
+  <if expr="not use_titlecase">
+    <message name="IDS_TAB_TREE_NEW_CHILD_TAB" desc="The label of the tab context menu item that opens a new tab nested under the tab.">
+      New child tab
+    </message>
+    <message name="IDS_TAB_TREE_WRAP_IN_GROUP" desc="The label of the context menu item that puts a tab or tab group in a new tab group.">
+      Put in new group
+    </message>
+    <message name="IDS_TAB_TREE_RENAME_GROUP" desc="The label of the tab group context menu item that renames the group.">
+      Rename group
+    </message>
+    <message name="IDS_TAB_TREE_NEST" desc="The label of the context menu item that moves a tab or tab group into the one above it.">
+      Move into item above
+    </message>
+    <message name="IDS_TAB_TREE_UNNEST" desc="The label of the context menu item that moves a tab or tab group out of the one it is in.">
+      Move out one level
+    </message>
+    <message name="IDS_TAB_TREE_MOVE_TO_PANEL" desc="The label of the context menu submenu that lists the panels to move a tab or tab group to.">
+      Move to panel
+    </message>
+    <message name="IDS_TAB_TREE_NEW_PANEL" desc="The label of the button and context menu item that add a panel.">
+      New panel
+    </message>
+    <message name="IDS_TAB_TREE_REMOVE_PANEL" desc="The label of the context menu item that removes a panel. Its tabs move to another panel.">
+      Remove panel
+    </message>
+    <message name="IDS_TAB_TREE_CLOSE_BRANCH" desc="The label of the tab context menu item that closes a tab and all tabs nested under it.">
+      Close tab and children
+    </message>
+  </if>
+  <if expr="use_titlecase">
+    <message name="IDS_TAB_TREE_NEW_CHILD_TAB" desc="In Title Case: The label of the tab context menu item that opens a new tab nested under the tab.">
+      New Child Tab
+    </message>
+    <message name="IDS_TAB_TREE_WRAP_IN_GROUP" desc="In Title Case: The label of the context menu item that puts a tab or tab group in a new tab group.">
+      Put in New Group
+    </message>
+    <message name="IDS_TAB_TREE_RENAME_GROUP" desc="In Title Case: The label of the tab group context menu item that renames the group.">
+      Rename Group
+    </message>
+    <message name="IDS_TAB_TREE_NEST" desc="In Title Case: The label of the context menu item that moves a tab or tab group into the one above it.">
+      Move Into Item Above
+    </message>
+    <message name="IDS_TAB_TREE_UNNEST" desc="In Title Case: The label of the context menu item that moves a tab or tab group out of the one it is in.">
+      Move Out One Level
+    </message>
+    <message name="IDS_TAB_TREE_MOVE_TO_PANEL" desc="In Title Case: The label of the context menu submenu that lists the panels to move a tab or tab group to.">
+      Move to Panel
+    </message>
+    <message name="IDS_TAB_TREE_NEW_PANEL" desc="In Title Case: The label of the button and context menu item that add a panel.">
+      New Panel
+    </message>
+    <message name="IDS_TAB_TREE_REMOVE_PANEL" desc="In Title Case: The label of the context menu item that removes a panel. Its tabs move to another panel.">
+      Remove Panel
+    </message>
+    <message name="IDS_TAB_TREE_CLOSE_BRANCH" desc="In Title Case: The label of the tab context menu item that closes a tab and all tabs nested under it.">
+      Close Tab and Children
+    </message>
+  </if>
+</grit-part>
