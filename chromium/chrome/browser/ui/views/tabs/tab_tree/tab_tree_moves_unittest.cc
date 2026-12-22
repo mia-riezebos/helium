@@ -206,9 +206,23 @@ TEST_F(TabTreeMovesTest, NeverNestsInSplitTabs) {
   EXPECT_FALSE(
       GetNestDestination(tree_, tree_.GetRows(kDefaultPanelId), T("c")));
 
-  const auto target = Target(T("d"), T("b"), kMiddle);
-  ASSERT_TRUE(target);
-  EXPECT_EQ(target->position, Position::kAfter);
+  // Either half of the split stands for all of it.
+  const TabTree original = tree_;
+  for (const NodeId& half : {T("a"), T("b")}) {
+    const auto after = Target(T("d"), half, kMiddle);
+    ASSERT_TRUE(after);
+    EXPECT_EQ(after->row, 1u);
+    EXPECT_EQ(after->position, Position::kAfter);
+    EXPECT_EQ(Drop(T("d"), half, kMiddle), "a b d c");
+    tree_ = original;
+
+    const auto before = Target(T("d"), half, kTop);
+    ASSERT_TRUE(before);
+    EXPECT_EQ(before->row, 0u);
+    EXPECT_EQ(before->position, Position::kBefore);
+    EXPECT_EQ(Drop(T("d"), half, kTop), "d a b c");
+    tree_ = original;
+  }
 }
 
 TEST_F(TabTreeMovesTest, Unnests) {

@@ -100,6 +100,18 @@ std::optional<DropTarget> GetDropTarget(const TabTree& tree,
   if (row >= rows.size() || !tree.Contains(dragged)) {
     return std::nullopt;
   }
+  if (IsSplitTab(tree, rows[row].node)) {
+    // Tabs only go before or after all of a split.
+    const auto is_same_split = [&](size_t other) {
+      return other < rows.size() && rows[other].node.is_tab() &&
+             tree.FindTab(rows[other].node.id)->split ==
+                 tree.FindTab(rows[row].node.id)->split;
+    };
+    const int step = fraction < 0.5 ? -1 : 1;
+    while (is_same_split(row + step)) {
+      row += step;
+    }
+  }
   const NodeId& node = rows[row].node;
   const int depth = rows[row].depth;
 
