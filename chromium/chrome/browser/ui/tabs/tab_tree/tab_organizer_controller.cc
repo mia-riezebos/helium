@@ -179,10 +179,25 @@ void TabOrganizerController::OnTabStripModelChanged(
     TabStripModel* tab_strip_model,
     const TabStripModelChange& change,
     const TabStripSelectionChange& selection) {
+  const PanelId panel = organizer_.current_panel();
   ScheduleNotification();
   OnStripChanged(change.type() == TabStripModelChange::kMoved
                      ? GetState(*change.GetMove()->tab).id
                      : TabId());
+  if (change.type() == TabStripModelChange::kInserted && !closing_all_) {
+    const auto& inserted = change.GetInsert()->contents.back();
+    const TabId& id = GetState(*inserted.tab).id;
+    const TabTree::Tab* const tab = organizer_.tree().FindTab(id);
+    // Restored tabs go back to their own panel.
+    if (inserted.index == model_->count() - 1 && tab && !tab->pinned &&
+        tab->panel != panel &&
+        !RestoredData::FromWebContents(inserted.contents)) {
+      // The strip can't be changed while it's notifying.
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(&TabOrganizerController::MoveNewTab,
+                                    weak_factory_.GetWeakPtr(), id, panel));
+    }
+  }
   if (change.type() == TabStripModelChange::kReplaced) {
     // The new contents have nothing saved yet.
     OnOrganizationChanged();
@@ -465,6 +480,15 @@ void TabOrganizerController::ApplyRestoredData() {
     if (const TabId* const new_id = base::FindOrNull(new_ids, state.id)) {
       state.id = *new_id;
     }
+  }
+}
+
+void TabOrganizerController::MoveNewTab(const TabId& tab,
+                                        const PanelId& panel) {
+  if (!closing_all_ &&
+      organizer_.MoveNode(NodeId::Tab(tab), {.panel = panel}) &&
+      GetStrip().active == tab) {
+    organizer_.SetCurrentPanel(panel);
   }
 }
 

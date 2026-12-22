@@ -121,6 +121,9 @@ class TabOrganizerController : public TabStripModelObserver,
   // Restores and saves in one go once the strip has settled.
   void Update();
   void ApplyRestoredData();
+  // Tabs added to the end of the strip end up in the last panel. Moves them to
+  // the one they were opened in.
+  void MoveNewTab(const TabId& tab, const PanelId& panel);
   void ScheduleNotification();
   void NotifyChanged();
   void Save();
