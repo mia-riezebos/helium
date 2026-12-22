@@ -26,6 +26,11 @@ std::optional<NodeId> GetParent(const TabTree& tree, const NodeId& node) {
                            : std::optional(NodeId::Group(tab.group));
 }
 
+// Moving a tab into a split tab puts it after the split instead.
+bool IsSplitTab(const TabTree& tree, const NodeId& node) {
+  return node.is_tab() && !tree.FindTab(node.id)->split.empty();
+}
+
 enum class MoveResult { kRefused, kUnchanged, kMoved };
 
 MoveResult TryMove(const TabTree& tree,
@@ -98,7 +103,8 @@ std::optional<DropTarget> GetDropTarget(const TabTree& tree,
   const NodeId& node = rows[row].node;
   const int depth = rows[row].depth;
 
-  if (fraction >= kEdgeFraction && fraction <= 1 - kEdgeFraction) {
+  if (fraction >= kEdgeFraction && fraction <= 1 - kEdgeFraction &&
+      !IsSplitTab(tree, node)) {
     const Destination inside{.parent = node};
     switch (TryMove(tree, dragged, inside)) {
       case MoveResult::kMoved:
@@ -168,8 +174,10 @@ std::optional<Destination> GetNestDestination(const TabTree& tree,
   for (size_t i = *row; i-- > 0 && rows[i].depth >= rows[*row].depth;) {
     if (rows[i].depth == rows[*row].depth) {
       const Destination destination{.parent = rows[i].node};
-      return WouldMove(tree, node, destination) ? std::optional(destination)
-                                                : std::nullopt;
+      return !IsSplitTab(tree, rows[i].node) &&
+                     WouldMove(tree, node, destination)
+                 ? std::optional(destination)
+                 : std::nullopt;
     }
   }
   return std::nullopt;

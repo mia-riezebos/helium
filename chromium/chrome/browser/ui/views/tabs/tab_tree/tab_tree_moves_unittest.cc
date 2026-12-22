@@ -196,6 +196,21 @@ TEST_F(TabTreeMovesTest, Nests) {
   EXPECT_FALSE(GetNestDestination(tree_, rows(), G("g")));
 }
 
+TEST_F(TabTreeMovesTest, NeverNestsInSplitTabs) {
+  StripSnapshot strip;
+  strip.tabs = {{.id = "a", .split = "s"}, {.id = "b", .split = "s"}};
+  strip.tabs.push_back({.id = "c"});
+  strip.tabs.push_back({.id = "d"});
+  tree_ = TabTree();
+  tree_.Reconcile(strip, kDefaultPanelId);
+  EXPECT_FALSE(
+      GetNestDestination(tree_, tree_.GetRows(kDefaultPanelId), T("c")));
+
+  const auto target = Target(T("d"), T("b"), kMiddle);
+  ASSERT_TRUE(target);
+  EXPECT_EQ(target->position, Position::kAfter);
+}
+
 TEST_F(TabTreeMovesTest, Unnests) {
   const auto rows = [&] { return tree_.GetRows(kDefaultPanelId); };
   const auto unnested = GetUnnestDestination(tree_, rows(), T("b"));
