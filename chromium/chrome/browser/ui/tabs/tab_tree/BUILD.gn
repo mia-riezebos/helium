@@ -1,0 +1,65 @@
+# Copyright 2026 The Helium Authors
+# You can use, redistribute, and/or modify this source code under
+# the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+assert(!is_android)
+
+source_set("features") {
+  sources = [
+    "features.cc",
+    "features.h",
+  ]
+  public_deps = [ "//base" ]
+}
+
+source_set("tab_organizer") {
+  sources = [
+    "tab_organizer.cc",
+    "tab_organizer.h",
+    "tab_record_serialization.cc",
+    "tab_record_serialization.h",
+    "tab_tree.cc",
+    "tab_tree.h",
+    "tab_tree_types.h",
+  ]
+  public_deps = [ "//base" ]
+}
+
+source_set("tab_tree") {
+  sources = [ "tab_organizer_controller.h" ]
+  public_deps = [
+    ":tab_organizer",
+    "//base",
+    "//chrome/browser/ui/tabs:tab_strip_model_observer",
+    "//components/tab_groups",
+    "//components/tabs:public",
+    "//ui/base/unowned_user_data",
+  ]
+}
+
+source_set("impl") {
+  sources = [ "tab_organizer_controller.cc" ]
+  public_deps = [ ":tab_tree" ]
+  deps = [
+    ":features",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/sessions",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/tabs:tab_enums",
+    "//chrome/browser/ui/tabs:tab_group",
+    "//chrome/browser/ui/tabs:tab_strip",
+    "//chrome/browser/ui/tabs/saved_tab_groups",
+    "//components/sessions",
+    "//components/split_tabs",
+    "//content/public/browser",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "tab_organizer_unittest.cc" ]
+  deps = [
+    ":tab_organizer",
+    "//testing/gtest",
+  ]
+}

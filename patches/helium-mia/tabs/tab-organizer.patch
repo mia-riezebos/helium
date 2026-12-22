@@ -1,0 +1,109 @@
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -1630,6 +1630,7 @@ source_set("core") {
+       "//chrome/browser/ui/tabs:features",
+       "//chrome/browser/ui/tabs:tab_strip",
+       "//chrome/browser/ui/tabs/tab_drag_api/desktop_tab_drag_impl",
++      "//chrome/browser/ui/tabs/tab_tree:features",
+       "//chrome/browser/ui/toasts",
+       "//chrome/browser/ui/views:chrome_browser_main_extra_parts_views",
+       "//chrome/browser/ui/views/app_menu:impl",
+@@ -4314,6 +4315,7 @@ source_set("browser") {
+       "//chrome/browser/ui/tabs/tab_strip_api",
+       "//chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl",
+       "//chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/converters",
++      "//chrome/browser/ui/tabs/tab_tree:impl",
+       "//chrome/browser/ui/views:browser_commands_views",
+       "//chrome/browser/ui/views:browser_dialogs_views",
+       "//chrome/browser/ui/views:bubble_anchor_util_views",
+--- a/chrome/browser/about_flags.cc
++++ b/chrome/browser/about_flags.cc
+@@ -315,6 +315,7 @@
+ #include "chrome/browser/media/router/media_router_feature.h"
+ #include "chrome/browser/password_manager/password_change/features.h"
+ #include "chrome/browser/ui/tabs/features.h"
++#include "chrome/browser/ui/tabs/tab_tree/features.h"
+ #include "chrome/browser/web_applications/preinstalled_app_install_features.h"
+ #include "components/component_updater/installer_policies/iwa_key_distribution_component_installer_policy.h"
+ #include "components/user_education/common/user_education_features.h"  // nogncheck
+@@ -5376,6 +5377,7 @@ const FeatureEntry kFeatureEntries[] = {
+ #include "chrome/browser/bromite_flag_entries.h"
+ #include "chrome/browser/ungoogled_platform_flag_entries.h"
+ #include "chrome/browser/existing_switch_flag_entries.h"
++#include "chrome/browser/ui/tabs/tab_tree/flag_entries.h"
+ // Include generated flags for flag unexpiry; see //docs/flag_expiry.md and
+ // //tools/flags/generate_unexpire_flags.py.
+ #include "build/chromeos_buildflags.h"
+--- a/chrome/browser/ui/browser_window/internal/BUILD.gn
++++ b/chrome/browser/ui/browser_window/internal/BUILD.gn
+@@ -131,6 +131,7 @@ source_set("internal") {
+       "//chrome/browser/ui/tabs/tab_strip_api:impl",
+       "//chrome/browser/ui/tabs/tab_strip_api/controllers",
+       "//chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl",
++      "//chrome/browser/ui/tabs/tab_tree",
+       "//chrome/browser/ui/toasts",
+       "//chrome/browser/ui/toolbar",
+       "//chrome/browser/ui/toolbar/chrome_labs",
+--- a/chrome/browser/ui/browser_window/internal/embedder_browser_window_features.cc
++++ b/chrome/browser/ui/browser_window/internal/embedder_browser_window_features.cc
+@@ -5,6 +5,7 @@
+ #include "chrome/browser/ui/browser_window/public/embedder_browser_window_features.h"
+ 
+ #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
++#include "chrome/browser/ui/tabs/tab_tree/tab_organizer_controller.h"
+ #include "chrome/browser/ui/views/frame/browser_view.h"
+ 
+ DEFINE_USER_DATA(EmbedderBrowserWindowFeatures);
+@@ -22,6 +23,8 @@ EmbedderBrowserWindowFeatures* EmbedderBrowserWindowFeatures::From(
+ 
+ void EmbedderBrowserWindowFeatures::Init(BrowserWindowInterface* browser) {
+   // Embedder implementation goes here.
++  tab_organizer_controller_ =
++      tab_tree::TabOrganizerController::MaybeCreate(*browser);
+ }
+ 
+ void EmbedderBrowserWindowFeatures::InitPostWindowConstruction(
+@@ -36,4 +39,5 @@ void EmbedderBrowserWindowFeatures::InitPostBrowserViewConstruction(
+ 
+ void EmbedderBrowserWindowFeatures::TearDownPreBrowserWindowDestruction() {
+   // Embedder implementation goes here.
++  tab_organizer_controller_.reset();
+ }
+--- a/chrome/browser/ui/browser_window/public/embedder_browser_window_features.h
++++ b/chrome/browser/ui/browser_window/public/embedder_browser_window_features.h
+@@ -5,11 +5,17 @@
+ #ifndef CHROME_BROWSER_UI_BROWSER_WINDOW_PUBLIC_EMBEDDER_BROWSER_WINDOW_FEATURES_H_
+ #define CHROME_BROWSER_UI_BROWSER_WINDOW_PUBLIC_EMBEDDER_BROWSER_WINDOW_FEATURES_H_
+ 
++#include <memory>
++
+ #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
+ 
+ class BrowserView;
+ class BrowserWindowInterface;
+ 
++namespace tab_tree {
++class TabOrganizerController;
++}  // namespace tab_tree
++
+ // This class should only be used by Chromium embedders, where it will own
+ // embedder-specific browser window features.
+ // Chromium features themselves should not be added to this class, rather to
+@@ -44,6 +50,7 @@ class EmbedderBrowserWindowFeatures {
+ 
+  private:
+   // Embedder-specific feature members:
++  std::unique_ptr<tab_tree::TabOrganizerController> tab_organizer_controller_;
+ };
+ 
+ #endif  // CHROME_BROWSER_UI_BROWSER_WINDOW_PUBLIC_EMBEDDER_BROWSER_WINDOW_FEATURES_H_
+--- a/chrome/test/BUILD.gn
++++ b/chrome/test/BUILD.gn
+@@ -3027,6 +3027,7 @@ test("unit_tests") {
+       "//chrome/browser/ui/tabs:unit_tests",
+       "//chrome/browser/ui/tabs/organizer:unit_tests",
+       "//chrome/browser/ui/tabs/saved_tab_groups:unit_tests",
++      "//chrome/browser/ui/tabs/tab_tree:unit_tests",
+       "//chrome/browser/ui/task_manager:unit_tests",
+       "//chrome/browser/ui/thumbnails:unit_tests",
+       "//chrome/browser/ui/toolbar:unit_tests",
