@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 
+#include "base/callback_list.h"
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
@@ -55,12 +57,26 @@ class TabOrganizerController : public TabStripModelObserver,
       content::WebContents* contents);
 
   TabOrganizer& organizer() { return organizer_; }
+  BrowserWindowInterface& browser() { return *browser_; }
+
+  const TabId& GetTabId(const tabs::TabInterface& tab) const;
+  // Returns null if the tab isn't in this window anymore.
+  tabs::TabInterface* FindTab(const TabId& id) const;
+
+  // Runs after the organization, the active tab or how a tab looks changed. It
+  // never runs while the strip is notifying, and combines changes made in quick
+  // succession.
+  base::CallbackListSubscription AddChangedCallback(
+      base::RepeatingClosure callback);
+  base::WeakPtr<TabOrganizerController> GetWeakPtr();
 
   // TabStripModelObserver:
   void OnTabStripModelChanged(
       TabStripModel* tab_strip_model,
       const TabStripModelChange& change,
       const TabStripSelectionChange& selection) override;
+  void OnTabChangedAt(tabs::TabInterface* tab,
+                      TabChangeType change_type) override;
   void OnTabPinnedStateChanged(tabs::TabInterface* tab, int index) override;
   void TabGroupedStateChanged(TabStripModel* tab_strip_model,
                               std::optional<tab_groups::TabGroupId> old_group,
@@ -92,7 +108,6 @@ class TabOrganizerController : public TabStripModelObserver,
 
   // Gives the tab an id if it has none.
   TabState& GetState(const tabs::TabInterface& tab) const;
-  tabs::TabInterface* FindTab(const TabId& id) const;
   int GetIndex(const TabId& id) const;
 
   void OnStripChanged(const TabId& moved = TabId());
@@ -103,6 +118,8 @@ class TabOrganizerController : public TabStripModelObserver,
   // Restores and saves in one go once the strip has settled.
   void Update();
   void ApplyRestoredData();
+  void ScheduleNotification();
+  void NotifyChanged();
   void Save();
 
   const raw_ref<BrowserWindowInterface> browser_;
@@ -112,6 +129,8 @@ class TabOrganizerController : public TabStripModelObserver,
   mutable std::map<tabs::TabHandle, TabState> states_;
   TabOrganizer organizer_;
   bool update_scheduled_ = false;
+  bool notification_scheduled_ = false;
+  base::RepeatingClosureList changed_callbacks_;
   // TabStripModel::closing_all() stays true if closing is canceled.
   bool closing_all_ = false;
 

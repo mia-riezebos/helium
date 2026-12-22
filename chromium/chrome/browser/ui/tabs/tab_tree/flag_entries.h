@@ -5,7 +5,7 @@
 #ifndef CHROME_BROWSER_UI_TABS_TAB_TREE_FLAG_ENTRIES_H_
 #define CHROME_BROWSER_UI_TABS_TAB_TREE_FLAG_ENTRIES_H_
     {"helium-tab-organizer", "Tab organizer",
-     "Keeps track of nested tabs, nested tab groups and panels. Has no "
-     "interface yet. Helium flag.",
+     "Shows nested tabs, nested tab groups and panels in the vertical tab "
+     "strip. Helium flag.",
      kOsDesktop, FEATURE_VALUE_TYPE(tab_tree::kTabOrganizer)},
 #endif  // CHROME_BROWSER_UI_TABS_TAB_TREE_FLAG_ENTRIES_H_

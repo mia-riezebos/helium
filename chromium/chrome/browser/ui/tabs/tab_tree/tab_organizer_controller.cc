@@ -149,10 +149,25 @@ std::map<std::string, std::string> TabOrganizerController::GetSessionExtraData(
   return {{kTabRecordKey, SerializeTabRecord(tree.GetRecord(id))}};
 }
 
+const TabId& TabOrganizerController::GetTabId(
+    const tabs::TabInterface& tab) const {
+  return GetState(tab).id;
+}
+
+base::CallbackListSubscription TabOrganizerController::AddChangedCallback(
+    base::RepeatingClosure callback) {
+  return changed_callbacks_.Add(std::move(callback));
+}
+
+base::WeakPtr<TabOrganizerController> TabOrganizerController::GetWeakPtr() {
+  return weak_factory_.GetWeakPtr();
+}
+
 void TabOrganizerController::OnTabStripModelChanged(
     TabStripModel* tab_strip_model,
     const TabStripModelChange& change,
     const TabStripSelectionChange& selection) {
+  ScheduleNotification();
   OnStripChanged(change.type() == TabStripModelChange::kMoved
                      ? GetState(*change.GetMove()->tab).id
                      : TabId());
@@ -160,6 +175,11 @@ void TabOrganizerController::OnTabStripModelChanged(
     // The new contents have nothing saved yet.
     OnOrganizationChanged();
   }
+}
+
+void TabOrganizerController::OnTabChangedAt(tabs::TabInterface* tab,
+                                            TabChangeType change_type) {
+  ScheduleNotification();
 }
 
 void TabOrganizerController::OnTabPinnedStateChanged(tabs::TabInterface* tab,
@@ -354,13 +374,13 @@ void TabOrganizerController::ActivateTab(const TabId& id) {
 }
 
 void TabOrganizerController::OnOrganizationChanged() {
-  if (update_scheduled_) {
-    return;
+  if (!update_scheduled_) {
+    update_scheduled_ = true;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&TabOrganizerController::Update,
+                                  weak_factory_.GetWeakPtr()));
   }
-  update_scheduled_ = true;
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(&TabOrganizerController::Update,
-                                weak_factory_.GetWeakPtr()));
+  ScheduleNotification();
 }
 
 TabOrganizerController::TabState& TabOrganizerController::GetState(
@@ -433,6 +453,23 @@ void TabOrganizerController::ApplyRestoredData() {
     if (const TabId* const new_id = base::FindOrNull(new_ids, state.id)) {
       state.id = *new_id;
     }
+  }
+}
+
+void TabOrganizerController::ScheduleNotification() {
+  if (notification_scheduled_) {
+    return;
+  }
+  notification_scheduled_ = true;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(&TabOrganizerController::NotifyChanged,
+                                weak_factory_.GetWeakPtr()));
+}
+
+void TabOrganizerController::NotifyChanged() {
+  notification_scheduled_ = false;
+  if (!closing_all_) {
+    changed_callbacks_.Notify();
   }
 }
 
