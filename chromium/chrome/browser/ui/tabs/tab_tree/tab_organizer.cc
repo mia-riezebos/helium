@@ -28,6 +28,9 @@ std::map<TabId, TabId> TabOrganizer::RestoreTabs(
   const StripSnapshot strip = delegate_->GetStrip();
   std::map<TabId, TabId> new_ids =
       tree_.RestoreTabs(strip, current_panel_, records);
+  if (!std::ranges::contains(tree_.panels(), current_panel_)) {
+    current_panel_ = tree_.panels()[0];
+  }
   const auto active = new_ids.find(strip.active);
   active_ = active == new_ids.end() ? strip.active : active->second;
   Reveal(active_);
