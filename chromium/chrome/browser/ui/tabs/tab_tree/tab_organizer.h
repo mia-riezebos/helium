@@ -9,6 +9,7 @@
 #include <optional>
 #include <vector>
 
+#include "base/memory/raw_ref.h"
 #include "chrome/browser/ui/tabs/tab_tree/tab_tree.h"
 #include "chrome/browser/ui/tabs/tab_tree/tab_tree_types.h"
 
@@ -102,7 +103,7 @@ class TabOrganizer {
   // The closest tab outside of `group` that is in the same panel and visible.
   std::optional<TabId> FindVisibleTabNear(const GroupId& group) const;
 
-  Delegate& delegate_;
+  const raw_ref<Delegate> delegate_;
   Options options_;
   TabTree tree_;
   PanelId current_panel_ = kDefaultPanelId;

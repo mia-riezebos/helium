@@ -25,13 +25,13 @@ void TabOrganizer::OnStripChanged(const TabId& moved) {
 
 std::map<TabId, TabId> TabOrganizer::RestoreTabs(
     const std::map<TabId, TabRecord>& records) {
-  const StripSnapshot strip = delegate_.GetStrip();
+  const StripSnapshot strip = delegate_->GetStrip();
   std::map<TabId, TabId> new_ids =
       tree_.RestoreTabs(strip, current_panel_, records);
   const auto active = new_ids.find(strip.active);
   active_ = active == new_ids.end() ? strip.active : active->second;
   Reveal(active_);
-  delegate_.OnOrganizationChanged();
+  delegate_->OnOrganizationChanged();
   return new_ids;
 }
 
@@ -68,12 +68,12 @@ bool TabOrganizer::SetCollapsed(const NodeId& node, bool collapsed) {
     if (!next) {
       return false;
     }
-    delegate_.ActivateTab(*next);
+    delegate_->ActivateTab(*next);
   }
 
   if (node.is_tab()) {
     tree_.SetCollapsed(node, collapsed);
-    delegate_.OnOrganizationChanged();
+    delegate_->OnOrganizationChanged();
     return true;
   }
   GroupVisuals visuals = tree_.groups().at(node.id).visuals;
@@ -85,7 +85,7 @@ bool TabOrganizer::SetTabColor(const TabId& id, std::optional<int> color) {
   if (!tree_.SetTabColor(id, color)) {
     return false;
   }
-  delegate_.OnOrganizationChanged();
+  delegate_->OnOrganizationChanged();
   return true;
 }
 
@@ -95,11 +95,11 @@ bool TabOrganizer::SetGroupVisuals(const GroupId& id,
     return false;
   }
   if (IsNativeGroup(id)) {
-    delegate_.SetGroupVisuals(id, visuals);
+    delegate_->SetGroupVisuals(id, visuals);
     return true;
   }
   tree_.SetGroupVisuals(id, visuals);
-  delegate_.OnOrganizationChanged();
+  delegate_->OnOrganizationChanged();
   return true;
 }
 
@@ -107,7 +107,7 @@ bool TabOrganizer::AddPanel(const PanelId& id, size_t index) {
   if (!tree_.AddPanel(id, index)) {
     return false;
   }
-  delegate_.OnOrganizationChanged();
+  delegate_->OnOrganizationChanged();
   return true;
 }
 
@@ -121,7 +121,7 @@ bool TabOrganizer::RemovePanel(const PanelId& id) {
         panels[0] == id ? panels[1] : *(std::ranges::find(panels, id) - 1);
   }
   last_active_.erase(id);
-  delegate_.OnOrganizationChanged();
+  delegate_->OnOrganizationChanged();
   return true;
 }
 
@@ -140,10 +140,10 @@ bool TabOrganizer::SetCurrentPanel(const PanelId& id) {
       }
     }
     if (next) {
-      delegate_.ActivateTab(*next);
+      delegate_->ActivateTab(*next);
     }
   }
-  delegate_.OnOrganizationChanged();
+  delegate_->OnOrganizationChanged();
   return true;
 }
 
@@ -152,7 +152,7 @@ bool TabOrganizer::Close(const NodeId& node) {
   if (tabs.empty()) {
     return false;
   }
-  delegate_.CloseTabs(tabs);
+  delegate_->CloseTabs(tabs);
   return true;
 }
 
@@ -180,23 +180,23 @@ bool TabOrganizer::ApplyEdit(const Edit& edit) {
 
   applying_edit_ = true;
   for (const NativeMove& move : moves) {
-    delegate_.MoveTabs(move);
+    delegate_->MoveTabs(move);
   }
   applying_edit_ = false;
   // Nothing is left to do here unless the strip didn't do as it was told.
-  tree_.Reconcile(delegate_.GetStrip(), current_panel_);
-  delegate_.OnOrganizationChanged();
+  tree_.Reconcile(delegate_->GetStrip(), current_panel_);
+  delegate_->OnOrganizationChanged();
   return true;
 }
 
 void TabOrganizer::Sync(const TabId& moved) {
   const TabTree old_tree = tree_;
   const PanelId old_panel = current_panel_;
-  const StripSnapshot strip = delegate_.GetStrip();
+  const StripSnapshot strip = delegate_->GetStrip();
   tree_.Reconcile(strip, current_panel_, moved);
   UpdateActiveTab(strip.active);
   if (tree_ != old_tree || current_panel_ != old_panel) {
-    delegate_.OnOrganizationChanged();
+    delegate_->OnOrganizationChanged();
   }
 }
 
@@ -220,7 +220,7 @@ void TabOrganizer::Reveal(const TabId& id) {
     if (!ancestor.is_tab() && IsNativeGroup(ancestor.id)) {
       GroupVisuals visuals = tree_.groups().at(ancestor.id).visuals;
       visuals.collapsed = false;
-      delegate_.SetGroupVisuals(ancestor.id, visuals);
+      delegate_->SetGroupVisuals(ancestor.id, visuals);
     } else {
       tree_.SetCollapsed(ancestor, false);
     }

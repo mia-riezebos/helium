@@ -22,6 +22,7 @@ source_set("tab_organizer") {
     "tab_tree.h",
     "tab_tree_types.h",
   ]
+  public_deps = [ "//base" ]
 }
 
 source_set("tab_tree") {
