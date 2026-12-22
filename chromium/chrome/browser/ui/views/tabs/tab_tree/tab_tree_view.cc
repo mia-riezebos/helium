@@ -510,6 +510,7 @@ void TabTreeView::ExecuteCommand(int command_id, int event_flags) {
       AddPanel(std::nullopt);
     } else if (command_id == kRemovePanel) {
       organizer.RemovePanel(menu_panel_);
+      active_.clear();
       RevealActiveTab();
     }
     return;
@@ -717,6 +718,8 @@ void TabTreeView::RevealActiveTab() {
     organizer.SetCollapsed(ancestor, false);
   }
   if (tab->panel != organizer.current_panel()) {
+    // Scrolls to it once its row is there.
+    active_.clear();
     organizer.SetCurrentPanel(PanelId(tab->panel));
   }
 }
