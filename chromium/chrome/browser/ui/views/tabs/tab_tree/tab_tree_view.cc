@@ -315,8 +315,13 @@ void TabTreeView::OnRowToggled(const NodeId& node) {
 }
 
 void TabTreeView::OnRowClosed(const NodeId& node) {
-  if (controller_) {
+  if (!controller_) {
+    return;
+  }
+  if (node.is_tab()) {
     controller_->organizer().Close(node);
+  } else {
+    controller_->CloseBranch(node);
   }
 }
 
@@ -544,7 +549,7 @@ void TabTreeView::ExecuteCommand(int command_id, int event_flags) {
       organizer.Close(node);
       return;
     case kCloseBranch:
-      controller_->CloseTabs(organizer.tree().GetTabs(node));
+      controller_->CloseBranch(node);
       return;
     default:
       break;

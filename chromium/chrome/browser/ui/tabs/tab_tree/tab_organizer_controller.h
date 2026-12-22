@@ -63,6 +63,9 @@ class TabOrganizerController : public TabStripModelObserver,
   // Returns null if the tab isn't in this window anymore.
   tabs::TabInterface* FindTab(const TabId& id) const;
 
+  // Closes native groups as a whole, so that they can be reopened as one.
+  void CloseBranch(const NodeId& node);
+
   // Runs after the organization, the active tab or how a tab looks changed. It
   // never runs while the strip is notifying, and combines changes made in quick
   // succession.

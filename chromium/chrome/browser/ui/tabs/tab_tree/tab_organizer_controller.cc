@@ -154,6 +154,18 @@ const TabId& TabOrganizerController::GetTabId(
   return GetState(tab).id;
 }
 
+void TabOrganizerController::CloseBranch(const NodeId& node) {
+  if (!node.is_tab()) {
+    const std::optional<tab_groups::TabGroupId> group = ParseGroupId(node.id);
+    if (group && model_->group_model()->ContainsTabGroup(*group) &&
+        !model_->IsEphemeralTabGroup(*group)) {
+      model_->CloseAllTabsInGroup(*group);
+      return;
+    }
+  }
+  CloseTabs(organizer_.tree().GetTabs(node));
+}
+
 base::CallbackListSubscription TabOrganizerController::AddChangedCallback(
     base::RepeatingClosure callback) {
   return changed_callbacks_.Add(std::move(callback));
