@@ -597,14 +597,39 @@ TEST(TabOrganizerTest, RestoringShowsOnlyTheActiveTab) {
   EXPECT_EQ(Draw(reopened), "G{ H{ a[ b ] } } c");
 }
 
+TEST(TabOrganizerTest, RestoringBringsPanelsBack) {
+  FakeStrip strip;
+  for (const char* id : {"1", "2", "3"}) {
+    strip.Append(id);
+  }
+  // The order of the ids isn't the order of the panels.
+  strip.RestoreRecords({{"1", {.id = "a", .panel = kDefaultPanelId}},
+                        {"2", {.id = "z", .panel = "work"}},
+                        {"3", {.id = "b", .panel = "play"}}});
+  EXPECT_EQ(strip.tree().panels(),
+            (std::vector<PanelId>{kDefaultPanelId, "work", "play"}));
+  EXPECT_EQ(Draw(strip, "work"), "z");
+  EXPECT_EQ(Draw(strip, "play"), "b");
+}
+
+TEST(TabOrganizerTest, RestoringBetweenOtherTabsAddsNoEmptyPanel) {
+  FakeStrip strip;
+  for (const char* id : {"a", "1", "c"}) {
+    strip.Append(id);
+  }
+  strip.RestoreRecords({{"1", {.id = "b", .panel = "gone"}}});
+  EXPECT_EQ(strip.tree().panels(), std::vector<PanelId>{kDefaultPanelId});
+  EXPECT_EQ(Draw(strip), "a b c");
+}
+
 TEST(TabOrganizerTest, DamagedRecordsRestoreFlatInFirstPanel) {
   FakeStrip strip;
   strip.organizer().AddPanel("work", 1);
   for (const char* id : {"1", "2", "3"}) {
     strip.Append(id);
   }
-  strip.RestoreRecords({{"1", {.id = "a", .parent = "b", .panel = "gone"}},
-                        {"2", {.id = "b", .parent = "b", .panel = "gone"}},
+  strip.RestoreRecords({{"1", {.id = "a", .parent = "b"}},
+                        {"2", {.id = "b", .parent = "b"}},
                         // The id is taken.
                         {"3", {.id = "a", .parent = "missing"}}});
   EXPECT_EQ(Draw(strip), "a b 3");
