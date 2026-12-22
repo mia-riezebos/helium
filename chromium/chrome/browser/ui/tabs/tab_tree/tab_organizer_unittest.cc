@@ -620,6 +620,16 @@ TEST(TabOrganizerTest, RestoringReplacesEmptyFirstPanel) {
   EXPECT_EQ(strip.organizer().current_panel(), "work");
 }
 
+TEST(TabOrganizerTest, ReopeningTabKeepsEmptyPanel) {
+  FakeStrip strip;
+  strip.Append("pinned");
+  strip.SetPinned(0, true);
+  strip.Append("1");
+  strip.RestoreRecords({{"1", {.id = "a", .panel = "work"}}});
+  EXPECT_EQ(strip.tree().panels(),
+            (std::vector<PanelId>{kDefaultPanelId, "work"}));
+}
+
 TEST(TabOrganizerTest, TabMovedOutOfPanelIsNotItsLastActiveTab) {
   FakeStrip strip;
   for (const char* id : {"a", "b", "c"}) {

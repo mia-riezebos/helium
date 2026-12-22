@@ -283,8 +283,10 @@ std::map<TabId, TabId> TabTree::RestoreTabs(
                                                                &Tab::panel);
                                }),
                 panels_.end());
-  // A new window starts with a panel that the saved one may not have had.
-  if (old_panel_count == 1 && panels_.size() > 1 &&
+  // A new window, in which every tab is restored, starts with a panel that the
+  // saved one may not have had.
+  if (new_ids.size() == tabs_.size() && old_panel_count == 1 &&
+      panels_.size() > 1 &&
       !std::ranges::contains(tabs_, panels_[0], &Tab::panel)) {
     panels_.erase(panels_.begin());
   }
