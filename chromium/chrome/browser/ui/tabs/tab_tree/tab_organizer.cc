@@ -28,6 +28,9 @@ std::map<TabId, TabId> TabOrganizer::RestoreTabs(
   const StripSnapshot strip = delegate_->GetStrip();
   std::map<TabId, TabId> new_ids =
       tree_.RestoreTabs(strip, current_panel_, records);
+  if (!std::ranges::contains(tree_.panels(), current_panel_)) {
+    current_panel_ = tree_.panels()[0];
+  }
   const auto active = new_ids.find(strip.active);
   active_ = active == new_ids.end() ? strip.active : active->second;
   Reveal(active_);
@@ -204,6 +207,10 @@ void TabOrganizer::UpdateActiveTab(const TabId& active) {
   if (active_ == active) {
     return;
   }
+  if (const TabTree::Tab* const old_tab = tree_.FindTab(active_);
+      old_tab && !old_tab->pinned) {
+    last_active_[old_tab->panel] = active_;
+  }
   active_ = active;
   Reveal(active);
 }
@@ -215,7 +222,6 @@ void TabOrganizer::Reveal(const TabId& id) {
   }
 
   current_panel_ = tab->panel;
-  last_active_[current_panel_] = id;
   for (const NodeId& ancestor : tree_.GetCollapsedAncestors(id)) {
     if (!ancestor.is_tab() && IsNativeGroup(ancestor.id)) {
       GroupVisuals visuals = tree_.groups().at(ancestor.id).visuals;

@@ -259,10 +259,37 @@ std::map<TabId, TabId> TabTree::RestoreTabs(
     restored.insert(new_id);
   }
 
+  // Panels are only saved with their tabs, which are in the order of the
+  // panels.
+  const size_t old_panel_count = panels_.size();
+  for (const StripTab& tab : strip.tabs) {
+    const auto record = records.find(tab.id);
+    if (!tab.pinned && record != records.end() &&
+        !record->second.panel.empty() &&
+        !std::ranges::contains(panels_, record->second.panel)) {
+      panels_.push_back(record->second.panel);
+    }
+  }
+
   for (const auto& [old_id, new_id] : new_ids) {
     ApplyRecord(tabs_[*FindIndex(new_id)], records.at(old_id));
   }
   ReconcileImpl(renamed, current_panel, std::move(restored));
+
+  // The tabs around a tab can keep it in their panel.
+  panels_.erase(std::remove_if(panels_.begin() + old_panel_count, panels_.end(),
+                               [&](const PanelId& panel) {
+                                 return !std::ranges::contains(tabs_, panel,
+                                                               &Tab::panel);
+                               }),
+                panels_.end());
+  // A new window, in which every tab is restored, starts with a panel that the
+  // saved one may not have had.
+  if (new_ids.size() == tabs_.size() && old_panel_count == 1 &&
+      panels_.size() > 1 &&
+      !std::ranges::contains(tabs_, panels_[0], &Tab::panel)) {
+    panels_.erase(panels_.begin());
+  }
   return new_ids;
 }
 
@@ -275,8 +302,7 @@ void TabTree::ApplyRecord(Tab& tab, const TabRecord& record) {
 
   tab.parent = record.parent;
   if (!record.panel.empty()) {
-    tab.panel = std::ranges::contains(panels_, record.panel) ? record.panel
-                                                             : panels_[0];
+    tab.panel = record.panel;
   }
   GroupId group = GetRootGroup(tab.group);
   for (const GroupRecord& nested : record.nested_groups) {

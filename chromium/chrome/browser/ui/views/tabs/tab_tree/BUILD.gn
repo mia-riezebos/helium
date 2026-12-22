@@ -1,0 +1,77 @@
+# Copyright 2026 The Helium Authors
+# You can use, redistribute, and/or modify this source code under
+# the terms of the GPL-3.0 license that can be found in the LICENSE file.
+
+assert(!is_android)
+
+source_set("moves") {
+  sources = [
+    "tab_tree_moves.cc",
+    "tab_tree_moves.h",
+  ]
+  public_deps = [ "//chrome/browser/ui/tabs/tab_tree:tab_organizer" ]
+}
+
+source_set("tab_tree") {
+  sources = [
+    "tab_tree_drag_data.cc",
+    "tab_tree_drag_data.h",
+    "tab_tree_panel_strip.cc",
+    "tab_tree_panel_strip.h",
+    "tab_tree_row_view.cc",
+    "tab_tree_row_view.h",
+    "tab_tree_view.cc",
+    "tab_tree_view.h",
+  ]
+
+  public_deps = [
+    ":moves",
+    "//base",
+    "//chrome/browser/ui/tabs/tab_tree:tab_organizer",
+    "//ui/base",
+    "//ui/base/metadata",
+    "//ui/menus",
+    "//ui/views",
+  ]
+
+  deps = [
+    "//base:i18n",
+    "//cc/paint",
+    "//chrome/app:generated_resources",
+    "//chrome/browser/ui:browser_tabstrip",
+    "//chrome/browser/ui:layout_constants",
+    "//chrome/browser/ui:tab_ui_helper",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/color:color_headers",
+    "//chrome/browser/ui/tabs",
+    "//chrome/browser/ui/tabs:tab_group",
+    "//chrome/browser/ui/tabs:tab_strip",
+    "//chrome/browser/ui/tabs:utils",
+    "//chrome/browser/ui/tabs/tab_tree",
+    "//chrome/browser/ui/views/frame",
+    "//chrome/browser/ui/views/frame:browser_view_header",
+    "//components/tab_groups",
+    "//components/tabs:public",
+    "//components/vector_icons",
+    "//content/public/browser",
+    "//ui/accessibility:ax_base",
+    "//ui/base/clipboard",
+    "//ui/base/dragdrop:types",
+    "//ui/base/dragdrop/mojom",
+    "//ui/color",
+    "//ui/compositor",
+    "//ui/events",
+    "//ui/gfx",
+    "//ui/gfx/geometry",
+    "//url",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "tab_tree_moves_unittest.cc" ]
+  deps = [
+    ":moves",
+    "//testing/gtest",
+  ]
+}

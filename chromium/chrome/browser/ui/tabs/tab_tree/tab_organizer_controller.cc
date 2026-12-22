@@ -149,17 +149,64 @@ std::map<std::string, std::string> TabOrganizerController::GetSessionExtraData(
   return {{kTabRecordKey, SerializeTabRecord(tree.GetRecord(id))}};
 }
 
+const TabId& TabOrganizerController::GetTabId(
+    const tabs::TabInterface& tab) const {
+  return GetState(tab).id;
+}
+
+void TabOrganizerController::CloseBranch(const NodeId& node) {
+  if (!node.is_tab()) {
+    const std::optional<tab_groups::TabGroupId> group = ParseGroupId(node.id);
+    if (group && model_->group_model()->ContainsTabGroup(*group) &&
+        !model_->IsEphemeralTabGroup(*group)) {
+      model_->CloseAllTabsInGroup(*group);
+      return;
+    }
+  }
+  CloseTabs(organizer_.tree().GetTabs(node));
+}
+
+base::CallbackListSubscription TabOrganizerController::AddChangedCallback(
+    base::RepeatingClosure callback) {
+  return changed_callbacks_.Add(std::move(callback));
+}
+
+base::WeakPtr<TabOrganizerController> TabOrganizerController::GetWeakPtr() {
+  return weak_factory_.GetWeakPtr();
+}
+
 void TabOrganizerController::OnTabStripModelChanged(
     TabStripModel* tab_strip_model,
     const TabStripModelChange& change,
     const TabStripSelectionChange& selection) {
+  const PanelId panel = organizer_.current_panel();
+  ScheduleNotification();
   OnStripChanged(change.type() == TabStripModelChange::kMoved
                      ? GetState(*change.GetMove()->tab).id
                      : TabId());
+  if (change.type() == TabStripModelChange::kInserted && !closing_all_) {
+    const auto& inserted = change.GetInsert()->contents.back();
+    const TabId& id = GetState(*inserted.tab).id;
+    const TabTree::Tab* const tab = organizer_.tree().FindTab(id);
+    // Restored tabs go back to their own panel.
+    if (inserted.index == model_->count() - 1 && tab && !tab->pinned &&
+        tab->panel != panel &&
+        !RestoredData::FromWebContents(inserted.contents)) {
+      // The strip can't be changed while it's notifying.
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(&TabOrganizerController::MoveNewTab,
+                                    weak_factory_.GetWeakPtr(), id, panel));
+    }
+  }
   if (change.type() == TabStripModelChange::kReplaced) {
     // The new contents have nothing saved yet.
     OnOrganizationChanged();
   }
+}
+
+void TabOrganizerController::OnTabChangedAt(tabs::TabInterface* tab,
+                                            TabChangeType change_type) {
+  ScheduleNotification();
 }
 
 void TabOrganizerController::OnTabPinnedStateChanged(tabs::TabInterface* tab,
@@ -354,13 +401,13 @@ void TabOrganizerController::ActivateTab(const TabId& id) {
 }
 
 void TabOrganizerController::OnOrganizationChanged() {
-  if (update_scheduled_) {
-    return;
+  if (!update_scheduled_) {
+    update_scheduled_ = true;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&TabOrganizerController::Update,
+                                  weak_factory_.GetWeakPtr()));
   }
-  update_scheduled_ = true;
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(&TabOrganizerController::Update,
-                                weak_factory_.GetWeakPtr()));
+  ScheduleNotification();
 }
 
 TabOrganizerController::TabState& TabOrganizerController::GetState(
@@ -433,6 +480,32 @@ void TabOrganizerController::ApplyRestoredData() {
     if (const TabId* const new_id = base::FindOrNull(new_ids, state.id)) {
       state.id = *new_id;
     }
+  }
+}
+
+void TabOrganizerController::MoveNewTab(const TabId& tab,
+                                        const PanelId& panel) {
+  if (!closing_all_ &&
+      organizer_.MoveNode(NodeId::Tab(tab), {.panel = panel}) &&
+      GetStrip().active == tab) {
+    organizer_.SetCurrentPanel(panel);
+  }
+}
+
+void TabOrganizerController::ScheduleNotification() {
+  if (notification_scheduled_) {
+    return;
+  }
+  notification_scheduled_ = true;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(&TabOrganizerController::NotifyChanged,
+                                weak_factory_.GetWeakPtr()));
+}
+
+void TabOrganizerController::NotifyChanged() {
+  notification_scheduled_ = false;
+  if (!closing_all_) {
+    changed_callbacks_.Notify();
   }
 }
 
