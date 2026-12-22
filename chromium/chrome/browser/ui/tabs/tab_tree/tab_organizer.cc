@@ -204,6 +204,10 @@ void TabOrganizer::UpdateActiveTab(const TabId& active) {
   if (active_ == active) {
     return;
   }
+  if (const TabTree::Tab* const old_tab = tree_.FindTab(active_);
+      old_tab && !old_tab->pinned) {
+    last_active_[old_tab->panel] = active_;
+  }
   active_ = active;
   Reveal(active);
 }
@@ -215,7 +219,6 @@ void TabOrganizer::Reveal(const TabId& id) {
   }
 
   current_panel_ = tab->panel;
-  last_active_[current_panel_] = id;
   for (const NodeId& ancestor : tree_.GetCollapsedAncestors(id)) {
     if (!ancestor.is_tab() && IsNativeGroup(ancestor.id)) {
       GroupVisuals visuals = tree_.groups().at(ancestor.id).visuals;

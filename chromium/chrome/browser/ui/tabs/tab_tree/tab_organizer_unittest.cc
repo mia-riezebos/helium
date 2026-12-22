@@ -612,6 +612,34 @@ TEST(TabOrganizerTest, RestoringBringsPanelsBack) {
   EXPECT_EQ(Draw(strip, "play"), "b");
 }
 
+TEST(TabOrganizerTest, RestoringReplacesEmptyFirstPanel) {
+  FakeStrip strip;
+  strip.Append("1");
+  strip.RestoreRecords({{"1", {.id = "a", .panel = "work"}}});
+  EXPECT_EQ(strip.tree().panels(), std::vector<PanelId>{"work"});
+  EXPECT_EQ(strip.organizer().current_panel(), "work");
+}
+
+TEST(TabOrganizerTest, TabMovedOutOfPanelIsNotItsLastActiveTab) {
+  FakeStrip strip;
+  for (const char* id : {"a", "b", "c"}) {
+    strip.Append(id);
+  }
+  ASSERT_TRUE(strip.organizer().AddPanel("work", 1));
+  ASSERT_TRUE(strip.organizer().MoveNode(T("b"), {.panel = "work"}));
+  ASSERT_TRUE(strip.organizer().MoveNode(T("c"), {.panel = "work"}));
+  strip.Activate("c");
+  strip.Activate("a");
+  strip.Append("new");
+  strip.Activate("new");
+  ASSERT_EQ(strip.organizer().current_panel(), "work");
+  ASSERT_TRUE(strip.organizer().MoveNode(T("new"), {.panel = kDefaultPanelId}));
+  ASSERT_TRUE(strip.organizer().SetCurrentPanel(kDefaultPanelId));
+
+  ASSERT_TRUE(strip.organizer().SetCurrentPanel("work"));
+  EXPECT_EQ(strip.GetStrip().active, "c");
+}
+
 TEST(TabOrganizerTest, RestoringBetweenOtherTabsAddsNoEmptyPanel) {
   FakeStrip strip;
   for (const char* id : {"a", "1", "c"}) {
