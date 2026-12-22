@@ -153,8 +153,9 @@ void TabOrganizerController::OnTabStripModelChanged(
     TabStripModel* tab_strip_model,
     const TabStripModelChange& change,
     const TabStripSelectionChange& selection) {
-  const TabStripModelChange::Move* const move = change.GetMove();
-  OnStripChanged(move ? GetState(*move->tab).id : TabId());
+  OnStripChanged(change.type() == TabStripModelChange::kMoved
+                     ? GetState(*change.GetMove()->tab).id
+                     : TabId());
   if (change.type() == TabStripModelChange::kReplaced) {
     // The new contents have nothing saved yet.
     OnOrganizationChanged();
