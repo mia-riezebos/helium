@@ -59,6 +59,8 @@ class TabTreePanelStrip::PanelButton : public views::LabelButton,
         is_current_(is_current),
         delegate_(delegate) {
     SetHorizontalAlignment(gfx::ALIGN_CENTER);
+    // The tab strip is on a transparent layer.
+    label()->SetSubpixelRenderingEnabled(false);
     SetBorder(nullptr);
     SetMinSize(gfx::Size(kButtonSize, kButtonSize));
     SetEnabledTextColors(is_current ? kColorTabForegroundActiveFrameActive
@@ -132,7 +134,8 @@ TabTreePanelStrip::TabTreePanelStrip(Delegate& delegate) : delegate_(delegate) {
   layout->SetDefault(
       views::kFlexBehaviorKey,
       views::FlexSpecification(views::MinimumFlexSizeRule::kPreferredSnapToZero,
-                               views::MaximumFlexSizeRule::kPreferred));
+                               views::MaximumFlexSizeRule::kPreferred)
+          .WithOrder(2));
   GetViewAccessibility().SetRole(ax::mojom::Role::kTabList);
 }
 
@@ -156,7 +159,7 @@ void TabTreePanelStrip::SetPanels(const std::vector<PanelId>& panels,
                           views::FlexSpecification(
                               views::MinimumFlexSizeRule::kPreferredSnapToZero,
                               views::MaximumFlexSizeRule::kPreferred)
-                              .WithOrder(0));
+                              .WithOrder(1));
     }
   }
 
