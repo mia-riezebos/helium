@@ -4,10 +4,10 @@
 
 #include "chrome/browser/ui/tabs/tab_tree/tab_record_serialization.h"
 
-#include <charconv>
-#include <system_error>
 #include <utility>
 #include <vector>
+
+#include "base/strings/string_number_conversions.h"
 
 namespace tab_tree {
 
@@ -24,17 +24,6 @@ void AppendField(std::string& data, std::string_view field) {
   data += field;
 }
 
-template <typename T>
-std::optional<T> ParseNumber(std::string_view text) {
-  T number = 0;
-  const char* const end = text.data() + text.size();
-  const auto result = std::from_chars(text.data(), end, number);
-  if (result.ec != std::errc() || result.ptr != end) {
-    return std::nullopt;
-  }
-  return number;
-}
-
 std::optional<std::vector<std::string>> ParseFields(std::string_view data) {
   std::vector<std::string> fields;
   while (!data.empty()) {
@@ -42,14 +31,16 @@ std::optional<std::vector<std::string>> ParseFields(std::string_view data) {
     if (colon == std::string_view::npos) {
       return std::nullopt;
     }
-    const std::optional<size_t> size =
-        ParseNumber<size_t>(data.substr(0, colon));
-    data.remove_prefix(colon + 1);
-    if (!size || *size > data.size()) {
+    size_t size = 0;
+    if (!base::StringToSizeT(data.substr(0, colon), &size)) {
       return std::nullopt;
     }
-    fields.emplace_back(data.substr(0, *size));
-    data.remove_prefix(*size);
+    data.remove_prefix(colon + 1);
+    if (size > data.size()) {
+      return std::nullopt;
+    }
+    fields.emplace_back(data.substr(0, size));
+    data.remove_prefix(size);
   }
   return fields;
 }
@@ -89,21 +80,22 @@ std::optional<TabRecord> ParseTabRecord(std::string_view data) {
                    .panel = fields[3],
                    .collapsed = fields[5] == "1"};
   if (!fields[4].empty()) {
-    record.color = ParseNumber<int>(fields[4]);
-    if (!record.color) {
+    int color = 0;
+    if (!base::StringToInt(fields[4], &color)) {
       return std::nullopt;
     }
+    record.color = color;
   }
 
   for (size_t i = kTabFields; i < fields.size(); i += kGroupFields) {
-    const std::optional<int> color = ParseNumber<int>(fields[i + 2]);
-    if (fields[i].empty() || !color) {
+    int color = 0;
+    if (fields[i].empty() || !base::StringToInt(fields[i + 2], &color)) {
       return std::nullopt;
     }
     record.nested_groups.push_back(
         {.id = fields[i],
          .visuals = {.title = fields[i + 1],
-                     .color = *color,
+                     .color = color,
                      .collapsed = fields[i + 3] == "1"}});
   }
   return record;
