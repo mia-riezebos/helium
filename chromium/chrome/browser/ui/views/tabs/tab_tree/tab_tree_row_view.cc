@@ -16,6 +16,7 @@
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/tabs/tab_group_theme.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/strings/grit/components_strings.h"
 #include "components/tab_groups/tab_group_visual_data.h"
 #include "components/vector_icons/vector_icons.h"
 #include "ui/accessibility/ax_enums.mojom.h"
@@ -122,7 +123,7 @@ TabTreeRowView::TabTreeRowView(const NodeId& node, Delegate& delegate)
       [](TabTreeRowView* row) { row->delegate_->OnRowClosed(row->node_); },
       base::Unretained(this))));
   const std::u16string close_text = l10n_util::GetStringUTF16(
-      node_.is_tab() ? IDS_TOOLTIP_CLOSE_TAB
+      node_.is_tab() ? IDS_ACCNAME_CLOSE
                      : IDS_TAB_GROUP_HEADER_CXMENU_CLOSE_GROUP);
   close_button_->SetTooltipText(close_text);
   close_button_->GetViewAccessibility().SetName(close_text);

@@ -50,6 +50,7 @@ source_set("tab_tree") {
     "//chrome/browser/ui/tabs/tab_tree",
     "//chrome/browser/ui/views/frame",
     "//chrome/browser/ui/views/frame:browser_view_header",
+    "//components/strings:components_strings",
     "//components/tab_groups",
     "//components/tabs:public",
     "//components/vector_icons",
